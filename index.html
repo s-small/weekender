@@ -821,6 +821,8 @@ button.yrow{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 .chtease p{margin:0}
 .yrow.chfr{width:100%;margin:0;padding:8px 0;background:none;border:0;border-bottom:var(--bw,1px) solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .chfr .nm .meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* web: Chats empty state actions */
+.ch-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 
 </style>
 <style>
@@ -1301,7 +1303,7 @@ h1 em{font:italic 400 1.1em/0 var(--fs);font-stretch:normal;text-transform:none;
 
 /* Web build: header holds the live pill + Invite button; keep both on screen on narrow phones. */
 .top .hr{flex:none}
-@media (max-width:430px){.lv-ind>span:not(.lv-dot):not(.lv-n){display:none}.lv-ind{gap:6px;padding-inline:10px}}
+@media (max-width:430px){.lv-ind .lv-n{display:none}.lv-ind{gap:6px;padding-inline:10px}.top .hr{gap:6px}}
 
 </style>
 </head>
@@ -1885,7 +1887,7 @@ window.W={
  now,evStart,evEnd,status,
  openSheet,closeTop,closeAll,paint,repaintTop,topSheet,openEvent,openInvite,openBuy,openFriend,snack,copy,download,
  errors,
- crewMap:fn=>XCREW.push(fn),youRow,openSettings,openCrewList,crewLine,openFilters,openPlanSettings,whoResolver:fn=>XWHO.push(fn),blank,seed
+ setRsvp,crewLink,crewMap:fn=>XCREW.push(fn),youRow,openSettings,openCrewList,crewLine,openFilters,openPlanSettings,whoResolver:fn=>XWHO.push(fn),blank,seed
 };
 })();
 
@@ -2200,6 +2202,7 @@ W.calKit={buildICS,fold,escTxt,at,local,utc,chiOffset,isoLocal,isoUTC,googleUrl,
 'use strict';
 const W=window.W;if(!W)return;
 const {esc,I}=W;
+const WEB=!!window.WEB_CFG;
 const MAXLEN=500,CAP=200;
 const UP=W.ic('<path d="M12 19V5M6 11l6-6 6 6"/>');
 
@@ -2250,7 +2253,7 @@ const ORD={going:0,maybe:1,invited:2};
 const inPlan=eid=>{const r=W.S.rsvp[eid];return r==='going'||r==='maybe'||W.tix(eid).length>0};
 const members=eid=>{const c=W.crewOf(eid);return (inPlan(eid)?['me']:[]).concat(Object.keys(c).filter(f=>c[f]!=='no').sort((a,b)=>(ORD[c[a]]??3)-(ORD[c[b]]??3)))};
 const hasCrew=eid=>Object.keys(W.crewOf(eid)).length>0;
-const listed=()=>W.myPlans().filter(e=>hasCrew(e.id));
+const listed=()=>W.myPlans().filter(e=>hasCrew(e.id)||(WEB&&(W.status(e)!=='past'||!!lastMsg(e.id))));
 const sorted=()=>listed().map(e=>({e,m:lastMsg(e.id)})).sort((a,b)=>(b.m?b.m.ts:0)-(a.m?a.m.ts:0)||(b.m?b.m.n:0)-(a.m?a.m.n:0));
 
 /* ---------- where the user is looking ---------- */
@@ -2422,20 +2425,21 @@ function row(o,sel){
  const label=[e.title,s==='live'?'Happening now':s==='past'?'Ended':'',u?`${u} unread`:'',pv,m?agoLong(m.ts):''].filter(Boolean).map(x=>/[.!?…]$/.test(x)?x:x+'.').join(' ');
  return `<li><button type="button" class="chr${u?' un':''}${sel===id?' on':''}" data-a="chat-open" data-id="${id}" data-k="chr-${id}"${sel!==undefined?` aria-current="${sel===id}"`:''}>${W.art(e,'xs')}<span class="chb"><span class="chl1"><span class="cht">${esc(e.title)}</span>${m?`<span class="chtm">${esc(ago(m.ts))}</span>`:''}</span><span class="chl2"><span class="chp${ty.length?' typ':''}">${esc(pv)}</span>${u?`<span class="chub" aria-hidden="true">${u>9?'9+':u}</span><span class="sr">, ${u} unread</span>`:''}</span><span class="chl3">${esc(`${W.D(e.date).s} · ${W.tm(e)} · ${g} going`)}${W.liveTag(e)}</span></span></button></li>`;
 }
-const NOTE='<p class="fine">Prototype: chats and replies are simulated. Each chat only includes the people invited to that plan.</p>';
+const NOTE0='<p class="fine">Prototype: chats and replies are simulated. Each chat only includes the people invited to that plan.</p>';
+const noteTxt=()=>WEB&&W.crewLink()?'<p class="fine">Each chat is just for the people in your crew who join that plan.</p>':NOTE0;
 function vChats(){
  bindDoc();
  let L=sorted();const W2=wide()&&L.length;let sel;
  if(W2){sel=SEL=selEid();if(!W.topSheet())markRead(sel)}
  const tot=L.reduce((a,o)=>a+unread(o.e.id),0);
- const head=`<header class="top"><div><h1>Chats</h1><p class="sub">${L.length?`${L.length} crew chat${L.length>1?'s':''}${tot?` · ${tot} unread`:''}`:'Group chats for your plans'}</p></div></header>`;
- if(!L.length)return `<div class="narrow chview">${head}<div class="empty">${W.stubArt()}<h3>No crew chats yet</h3><p>Every plan you share with friends gets a group chat with just that crew. RSVP to something and invite people to start one.</p><a class="btn pri" href="#plans" data-k="ch-plans">Go to plans</a></div></div>`;
- if(!W2)return `<div class="narrow chview">${head}<ul class="chl" aria-label="Crew chats">${L.map(o=>row(o)).join('')}</ul>${NOTE}</div>`;
+ const head=`<header class="top"><div><h1>Chats</h1><p class="sub">${L.length?`${L.length} crew chat${L.length>1?'s':''}${tot?` · ${tot} unread`:''}`:'Group chats for your plans'}</p></div>${WEB?`<div class="hr"><button type="button" class="icon-btn" data-a="ch-new" data-k="ch-new" aria-label="Start a crew chat" aria-haspopup="dialog">${I.plus}</button></div>`:''}</header>`;
+ if(!L.length)return `<div class="narrow chview">${head}<div class="empty">${W.stubArt()}<h3>No crew chats yet</h3>${WEB?`<p>Pick a plan to start a group chat. Everyone in your crew who joins that plan is in it.</p><div class="ch-acts"><button type="button" class="btn pri" data-a="ch-new" data-k="ch-new0" aria-haspopup="dialog">Start a chat</button><button type="button" class="btn sec" data-a="addf" data-k="ch-inv" aria-haspopup="dialog">Invite friends</button></div>`:`<p>Every plan you share with friends gets a group chat with just that crew. RSVP to something and invite people to start one.</p><a class="btn pri" href="#plans" data-k="ch-plans">Go to plans</a>`}</div></div>`;
+ if(!W2)return `<div class="narrow chview">${head}<ul class="chl" aria-label="Crew chats">${L.map(o=>row(o)).join('')}</ul>${noteTxt()}</div>`;
  /* two-pane: list left, selected thread right. Keep the pane's scroll position across re-renders. */
  const old=W.$('#view .chscroll'),prev=old?{id:old.dataset.id,sig:old.dataset.sig,top:old.scrollTop,nb:old.scrollHeight-old.scrollTop-old.clientHeight<60}:null;
  const sig=sigOf(sel),L0=lastMsg(sel),mine=!!L0&&L0.f==='me',p=threadParts(sel,true);
  queueMicrotask(()=>{const sc=W.$('#view .chscroll');if(!sc)return;if(!prev||prev.id!==sel||(prev.sig!==sig&&(prev.nb||mine)))sc.scrollTop=sc.scrollHeight;else sc.scrollTop=prev.top});
- return `<div class="chview wide">${head}<div class="chtwo"><section class="chlist" aria-label="Crew chats"><ul class="chl">${L.map(o=>row(o,sel)).join('')}</ul>${NOTE}</section>`
+ return `<div class="chview wide">${head}<div class="chtwo"><section class="chlist" aria-label="Crew chats"><ul class="chl">${L.map(o=>row(o,sel)).join('')}</ul>${noteTxt()}</section>`
  +`<section class="chpane" aria-labelledby="chpt"><div class="chph"><h2 id="chpt">${p.title}</h2></div><div class="chscroll" data-id="${sel}" data-sig="${esc(sig)}">${p.body}</div><div class="chpf">${p.foot}</div></section></div></div>`;
 }
 W.view('chats',vChats,'chats');
@@ -2509,6 +2513,11 @@ function openText(eid){const e=W.E(eid);if(!e)return;bindDoc();const c=W.crewOf(
 
 /* ---------- actions ---------- */
 W.on('chat-open',el=>openChat(el.dataset.id));
+/* web: start a crew chat from the Chats tab. Picking a plan marks you Going (if you weren't in it) and opens its chat. */
+function openNewChat(){W.openSheet('ch-new',()=>{const L=W.EV.filter(e=>W.status(e)!=='past').sort((a,b)=>W.evStart(a)-W.evStart(b));
+ return {title:'Start a crew chat',body:`<p class="meta">Pick a plan. You’ll be marked Going, and everyone in your crew who joins it is in the chat.</p>${L.length?`<ul class="chl" aria-label="Plans this weekend">${L.map(e=>{const r=W.S.rsvp[e.id],mine=r==='going'||r==='maybe';return `<li><button type="button" class="chr" data-a="ch-pick" data-id="${e.id}" data-k="chp-${e.id}">${W.art(e,'xs')}<span class="chb"><span class="chl1"><span class="cht">${esc(e.title)}</span></span><span class="chl3">${esc(`${W.D(e.date).s} · ${W.tm(e)}${mine?` · You’re ${r}`:''}`)}</span></span></button></li>`}).join('')}</ul>`:'<p>No plans left this weekend.</p>'}`,foot:`<button type="button" class="btn sec full" data-a="addf" data-k="chn-inv" aria-haspopup="dialog">Invite friends to your crew</button>`}})}
+W.on('ch-new',openNewChat);
+W.on('ch-pick',el=>{const id=el.dataset.id,r=W.S.rsvp[id];W.closeTop();if(r!=='going'&&r!=='maybe')W.setRsvp(id,'going');openChat(id)});
 W.on('chat-crew',el=>openCrew(el.dataset.id));
 W.on('chat-text',el=>openText(el.dataset.id));
 W.on('chat-quick',el=>{const eid=el.dataset.id;if(!W.E(eid))return;
