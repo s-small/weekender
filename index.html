@@ -464,6 +464,27 @@ button.yrow{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 .plan .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .plan .ph .pt{flex:1;min-width:0}
 .plan .prm{margin:-10px -12px 0 0;color:var(--ink2)}
+/* Web: spots we watch */
+.spbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 0 10px;padding:10px 14px;border-radius:12px;background:var(--surface2,var(--surface));font-size:14px}
+.spbar>span{display:inline-flex;align-items:center;gap:8px;color:var(--ink2)}
+.spbar svg{width:18px;height:18px;flex:none}
+.sp-list{list-style:none;margin:6px 0 14px;padding:0}
+.sp-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.2))}
+.sp-row .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.sp-row .meta a{color:inherit}
+#spf,#tipf{display:grid;gap:10px;margin:12px 0}
+.fld textarea{font:inherit;font-size:16px;font-weight:400;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical}
+.fld textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 25%,transparent)}
+/* Profile photos */
+.av.pic{padding:0;overflow:hidden;background:var(--surface2,var(--surface))}
+.av.pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.pf-top{display:flex;align-items:center;gap:16px;margin:4px 0 14px}
+.pf-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pf-file{position:relative;cursor:pointer}
+.pf-file:focus-within{outline:2px solid var(--brand);outline-offset:2px}
+#pff{display:grid;gap:10px}
+.pf-about{display:grid;gap:10px;justify-items:center;text-align:center;margin:0 0 12px}
+.pf-about p{margin:0;color:var(--ink)}
 
 </style>
 <style>
@@ -836,6 +857,7 @@ button.yrow{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 .ch-solo{margin:18px 0 6px}
 /* "You" avatar: small sizes show an initial instead of a clipped word */
 .av.me.sm{font-size:0}.av.me.sm::after{content:"Y";font-size:10px}
+.av.me.pic.sm{font-size:inherit}.av.me.pic.sm::after{content:none}
 
 </style>
 <style>
@@ -1341,30 +1363,38 @@ window.WDATA={
 EVENTS:[
 {"title": "Wildcat Classic: Wichita State vs. K-State", "venue": "T-Mobile Center", "neighborhood": "Downtown", "date": "2026-12-11", "start": "7:30 PM", "category": "Sports", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Men's college basketball: K-State hosts in-state rival Wichita State downtown. Doors open at 6:30.", "source_url": "https://www.t-mobilecenter.com/events/detail/ksuvwsu26", "ticket_url": "https://www.axs.com/events/1637519/wichita-state-vs-kansas-state-tickets"},
 {"title": "Kansas City Mavericks vs. Atlanta Gladiators: Teddy Bear Toss Night", "venue": "Cable Dahmer Arena", "neighborhood": "Independence", "date": "2026-12-11", "start": "7:05 PM", "category": "Sports", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Minor-league hockey on Teddy Bear Toss Night, presented by Children's Mercy. Bring a plush to toss on the ice after the Mavs' first goal.", "source_url": "https://www.kcmavericks.com/schedule", "ticket_url": "https://www.ticketmaster.com/kansas-city-mavericks-vs-atlanta-gladiators-independence-missouri-12-11-2026/event/060064FFE2EC9A86"},
-{"title": "Cody Fry Christmas with the Kansas City Symphony", "venue": "Kauffman Center for the Performing Arts", "neighborhood": "Crossroads", "date": "2026-12-11", "start": "8:00 PM", "category": "Music", "price_min": 81, "price_max": null, "free": false, "ticketed": true, "blurb": "Three-time Grammy nominee Cody Fry plays holiday classics and his own songs with the full orchestra, with live projections.", "source_url": "https://www.visitkc.com/events/cody-fry-christmas-with-the-kansas-city-symphony/", "ticket_url": "https://tickets.kcsymphony.org/27-cody-fry-christmas"},
 {"title": "Streetcar Takes LIVE! White Elephant Holiday Comedy Showcase", "venue": "The Rino", "neighborhood": "North Kansas City", "date": "2026-12-11", "start": "8:00 PM", "category": "Comedy", "price_min": 10, "price_max": 10, "free": false, "ticketed": true, "blurb": "Arson Club presents a holiday stand-up showcase with Matt Keck, Michelle Plante and Rod Reyes. All ages; doors at 7.", "source_url": "https://www.therinokc.com/events/2026/12/11/streetcar-takes-live-white-elephant-holiday-comedy-showcase", "ticket_url": "https://www.therinokc.com/store/streetcar-takes-live-white-elephant-holiday-comedy-showcase"},
 {"title": "Nate Jackson: Big Dog Comedy Tour", "venue": "Funny Bone Comedy Club", "neighborhood": "Northland", "date": "2026-12-11", "start": "7:00 PM", "category": "Comedy", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Touring stand-up headliner brings his Big Dog tour to the Northland club for a four-night run. Listed as 21+, with extra 9:45 PM shows Friday and Saturday. Check the seller for prices.", "source_url": "https://www.citypopn.com/events/kansas-city/this-weekend", "ticket_url": "https://www.ticketmaster.com/event/Z7r9jZ1A7Jko9", "runs": "Dec 10–13"},
-{"title": "Holiday Choirs at Crown Center", "venue": "Crown Center Shops, Level 1 Atrium", "neighborhood": "Crown Center", "date": "2026-12-11", "start": null, "category": "Family", "price_min": null, "price_max": null, "free": true, "ticketed": false, "blurb": "School, church and community choirs from around the area perform daily in the atrium. An easy free stop before skating.", "source_url": "https://www.visitkc.com/events/holiday-choirs/", "ticket_url": null, "runs": "Dec 11–18"},
-{"title": "Crown Center Ice Terrace", "venue": "Crown Center Ice Terrace", "neighborhood": "Crown Center", "date": "2026-12-11", "start": "10:00 AM", "category": "Outdoors", "price_min": 10, "price_max": 16, "tiers": [{"n": "Admission", "p": 10}, {"n": "Admission + skate rental", "p": 16}], "free": false, "ticketed": true, "blurb": "Outdoor skating among the city lights, open until 11 PM on Fridays and Saturdays. $10 admission, plus $6 for skate rental.", "source_url": "https://www.crowncenter.com/iceterrace", "ticket_url": null, "runs": "Nov 6, 2026–Mar 14, 2027"},
 {"title": "Nebraska vs. Missouri Men's Basketball", "venue": "T-Mobile Center", "neighborhood": "Downtown", "date": "2026-12-12", "start": "6:00 PM", "category": "Sports", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Mizzou plays Nebraska downtown in a neutral-site game. Doors at 5; the venue says tip time could change.", "source_url": "https://www.t-mobilecenter.com/events/detail/nebmiz2026", "ticket_url": "https://www.axs.com/events/1533684/nebraska-vs-missouri-basketball-tickets"},
 {"title": "King's X with Low Forrest and Rachel Ana Dobken", "venue": "The Truman", "neighborhood": "East Crossroads", "date": "2026-12-12", "start": "7:00 PM", "category": "Music", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "The veteran Texas prog-metal trio, known for big harmonies and heavy grooves, with two opening acts. Doors at 6. All ages.", "source_url": "https://www.thetrumankc.com/events/detail/kings-x", "ticket_url": "https://www.axs.com/events/1683909/kings-x-tickets"},
 {"title": "The Slide SyndiKCate at the Blue Room", "venue": "The Blue Room, American Jazz Museum", "neighborhood": "18th & Vine", "date": "2026-12-12", "start": "8:30 PM", "category": "Music", "price_min": 10, "price_max": 10, "door": true, "free": false, "ticketed": false, "blurb": "Live jazz at the club inside the American Jazz Museum. Sets at 8:30 and 10 PM, $10 per set, with advance tickets on Eventbrite.", "source_url": "https://americanjazzmuseum.org/blue-room", "ticket_url": null},
-{"title": "Holiday Harmonies 2026", "venue": "Folly Theater", "neighborhood": "Downtown", "date": "2026-12-12", "start": "2:30 PM", "category": "Music", "price_min": 14, "price_max": 29, "free": false, "ticketed": true, "blurb": "Barbershop choruses Central Standard and Vocal Standard sing holiday a cappella. Second show at 7 PM, plus a toy drive.", "source_url": "https://follytheater.org/event/holiday-harmonies-2026/", "ticket_url": "https://follytheater.org/event/holiday-harmonies-2026/"},
-{"title": "Westport Christmas Market", "venue": "Westport (540 Westport Rd)", "neighborhood": "Westport", "date": "2026-12-12", "start": "10:00 AM", "category": "Food", "price_min": null, "price_max": null, "free": true, "ticketed": false, "blurb": "About 80 juried local makers, plus food trucks, hot drinks, live music and photos with Santa. Open until 5 PM.", "source_url": "https://www.visitkc.com/events/westport-christmas-market/", "ticket_url": null},
-{"title": "Kansas City Ballet: The Nutcracker", "venue": "Muriel Kauffman Theatre, Kauffman Center for the Performing Arts", "neighborhood": "Crossroads", "date": "2026-12-12", "start": "7:30 PM", "category": "Arts", "price_min": 39, "price_max": 250, "free": false, "ticketed": true, "blurb": "KC Ballet's holiday classic. Saturday also has a 2 PM matinee, and Sunday has shows at 1 and 5:30 PM.", "source_url": "https://kcballet.org/events/the-nutcracker/", "ticket_url": "https://kcballet.org/events/the-nutcracker/", "runs": "Nov 28–Dec 24"},
 {"title": "Josh Teed x Tripp St.", "venue": "Warehouse on Broadway", "neighborhood": "Westport", "date": "2026-12-12", "start": "8:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Electronic producers Josh Teed and Tripp St. share a double bill at the Westport warehouse club.", "source_url": "https://www.warehouseonbroadway.com/", "ticket_url": "https://www.etix.com/ticket/p/49305946/josh-teed-x-tripp-st-kansas-city-warehouse-on-broadway"},
-{"title": "Plaza Lights and Crestwood Urban Hike", "venue": "Meets at Valencia Steps, 448 W 47th St", "neighborhood": "Country Club Plaza", "date": "2026-12-12", "start": "3:00 PM", "category": "Outdoors", "price_min": 47.7, "price_max": 47.7, "free": false, "ticketed": true, "blurb": "A guided 4.5-mile walk through Plaza history, Loose Park and Crestwood that ends at the holiday lights. Hilly, about 3 hours.", "source_url": "https://www.visitkc.com/events/plaza-lights-and-crestwood-urban-hike/", "ticket_url": "https://checkout.xola.com/index.html#seller/5cbf7944eb3580015f77b042/experiences/5fc03d773048e7374a1620df?openExternal=true"},
 {"title": "Light Up the Pitch: Elf Weekend", "venue": "CPKC Stadium", "neighborhood": "Berkley Riverfront", "date": "2026-12-12", "start": "4:00 PM", "category": "Holiday", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Self-guided light walk through the Current's stadium, with Elf on the video boards, s'mores and a 26-ft tree. Timed entry from 4 to 10 PM. Early-bird prices ended Nov 4; current prices are on SeatGeek.", "source_url": "https://cpkcstadium.com/light-up-the-pitch/", "ticket_url": "https://seatgeek.com/light-up-the-pitch-tickets", "runs": "Elf Weekend Dec 11–13; season Nov 27–Jan 3"},
 {"title": "Game Day Watch Party: Chiefs at Bengals", "venue": "Kansas City Live!", "neighborhood": "Power & Light District", "date": "2026-12-13", "start": "12:00 PM", "category": "Sports", "price_min": 20, "price_max": 20, "door": true, "free": false, "ticketed": false, "blurb": "The NFL moved this game up to noon (it was 3:25 PM). Watch the Chiefs in Cincinnati on KC Live!'s 40-ft screen. KC Live! usually opens doors two hours before kickoff. VisitKC lists a $20 cover and 21+, but its page still shows the old time, so check before you go.", "source_url": "https://www.visitkc.com/events/game-day-watch-party-chiefs-vs-bengals/", "ticket_url": null},
-{"title": "The Phantom of the Opera", "venue": "Music Hall", "neighborhood": "Downtown", "date": "2026-12-13", "start": "1:00 PM", "category": "Arts", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Final day of the touring Broadway run, with a 1 PM matinee and the last show at 6:30 PM.", "source_url": "https://www.americantheatreguild.com/kansas-city/shows/phantom-of-the-opera-broadway-tickets-kansas-city-music-hall", "ticket_url": "https://www.ticketmaster.com/the-phantom-of-the-opera-touring-tickets/artist/1116096?venueId=49167", "runs": "Dec 2–13"},
-{"title": "Merry Market at City Market", "venue": "Historic City Market Square", "neighborhood": "River Market", "date": "2026-12-13", "start": "10:00 AM", "category": "Food", "price_min": null, "price_max": null, "free": true, "ticketed": false, "blurb": "More than 100 local vendors selling handmade gifts, baked goods and decor, with live performances.", "source_url": "https://www.artgardenkc.org/events/merry-market-at-city-market-2026", "ticket_url": null, "runs": "Sat–Sun, Nov 28–Dec 20"},
-{"title": "Christmas in the Park", "venue": "Longview Lake", "neighborhood": "Lee's Summit", "date": "2026-12-13", "start": "5:30 PM", "category": "Holiday", "price_min": null, "price_max": null, "free": true, "ticketed": false, "blurb": "Free drive-thru with over a million lights and 200+ animated displays around Longview Lake. Open until 10 PM on Sundays.", "source_url": "https://www.visitkc.com/events/christmas-in-the-park/", "ticket_url": null, "runs": "Nightly through Dec 31"},
-{"title": "GloWild: Hidden Treasure", "venue": "Kansas City Zoo & Aquarium", "neighborhood": "Swope Park", "date": "2026-12-13", "start": "5:30 PM", "category": "Holiday", "price_min": 22, "price_max": 28, "free": false, "ticketed": true, "blurb": "A mile-long lantern trail set up as a treasure hunt, with shipwreck and jungle light sculptures. Open 5:30 to 10 PM. $22–24 online, more at the gate.", "source_url": "https://kansascityzoo.org/glowild/", "ticket_url": "https://kansascityzoo.org/glowild/tickets/", "runs": "Dec 1–27"},
-{"title": "American Prospects and Landscape Photography, 1839 to Today", "venue": "The Nelson-Atkins Museum of Art", "neighborhood": "Southmoreland", "date": "2026-12-13", "start": null, "category": "Arts", "price_min": null, "price_max": null, "free": true, "ticketed": false, "blurb": "Free photo show built around Joel Sternfeld's American Prospects color landscapes (1978–1983), alongside Ansel Adams, Dorothea Lange and others.", "source_url": "https://www.nelson-atkins.org/art/exhibitions/american-prospects-and-landscape-photography-1839-to-today/", "ticket_url": null, "runs": "Oct 3, 2026–Apr 11, 2027"},
-{"title": "Hallmark Christmas Experience", "venue": "Crown Center Square", "neighborhood": "Crown Center", "date": "2026-12-13", "start": null, "category": "Family", "price_min": null, "price_max": null, "free": true, "ticketed": false, "blurb": "Free weekend holiday festival on Crown Center Square, with some special ticketed events. This is the third weekend.", "source_url": "https://www.visitkc.com/events/hallmark-christmas-experience/", "ticket_url": null, "runs": "Weekends Nov 27–Dec 20"},
-{"title": "Holiday Reflections", "venue": "Union Station, Grand Plaza", "neighborhood": "Crown Center", "date": "2026-12-13", "start": "10:00 AM", "category": "Holiday", "price_min": 12, "price_max": 14, "free": false, "ticketed": true, "blurb": "A walk-through holiday village with a frozen winter zone and the model train gallery. Timed entry; children 12 months and under are free. A 10% preservation fee is added at checkout.", "source_url": "https://unionstation.org/event/holiday-reflections/", "ticket_url": "https://unionstation.org/event/holiday-reflections/", "runs": "Nov 20, 2026–Jan 4, 2027", "tiers": [{"n": "Online, 1+ day ahead", "p": 12}, {"n": "Walk-up", "p": 14}]}
+{"title": "Progressive Nights ft. Joshua Stephen, Paradime, Eugene, Wntrs", "venue": "In The Lowest Ferns", "neighborhood": "West Bottoms", "date": "2026-12-11", "start": "8:00 PM", "category": "Nightlife", "price_min": 12.46, "price_max": null, "free": false, "ticketed": true, "blurb": "Progressive house night in the West Bottoms HIFI lounge (1105 Hickory St). Doors at 8. 21+.", "source_url": "https://dice.fm/event/q2l6kp-progressive-nights-ft-joshua-stephen-paradime-eugene-wntrs-11th-dec-in-the-lowest-ferns-by-nomada-kansas-city-tickets", "ticket_url": "https://dice.fm/event/q2l6kp-progressive-nights-ft-joshua-stephen-paradime-eugene-wntrs-11th-dec-in-the-lowest-ferns-by-nomada-kansas-city-tickets"},
+{"title": "Track I.D.: Casio McCombs Residency ft. Brooks Brown and SANA", "venue": "In The Lowest Ferns", "neighborhood": "West Bottoms", "date": "2026-12-12", "start": "9:30 PM", "category": "Nightlife", "price_min": 12.46, "price_max": null, "free": false, "ticketed": true, "blurb": "Casio McCombs' residency night with Brooks Brown and SANA at the West Bottoms HIFI lounge. Doors at 9:30. 21+.", "source_url": "https://dice.fm/event/lqawgl-track-id-casio-mccombs-residency-night-ft-brooks-brown-sana-12th-dec-in-the-lowest-ferns-by-nomada-kansas-city-tickets", "ticket_url": "https://dice.fm/event/lqawgl-track-id-casio-mccombs-residency-night-ft-brooks-brown-sana-12th-dec-in-the-lowest-ferns-by-nomada-kansas-city-tickets"},
+{"title": "DJ Gabriel Spencer at Fern Bar", "venue": "Fern Bar", "neighborhood": "Crossroads", "date": "2026-12-12", "start": "9:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "Saturday DJ night at the Crossroads cocktail bar, 9 PM to 1 AM, per the bar's weekly lineup.", "source_url": "https://www.instagram.com/p/DgwrgmnBJF6/", "ticket_url": null},
+{"title": "Just Des. at Bar Phoebe", "venue": "Bar Phoebe", "neighborhood": "East Crossroads", "date": "2026-12-12", "start": "9:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "Just Des. plays Bar Phoebe (708 E 18th St) from 9 PM to 1 AM, per the flyer.", "source_url": "https://www.instagram.com/p/Dgv3OXKta5U/", "ticket_url": null},
+{"title": "JUICEBOX", "venue": "Sound Bite Social at Warehouse on Broadway", "neighborhood": "Midtown", "date": "2026-12-11", "start": "8:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "KCRG presents JUICEBOX at Sound Bite, the food and music room at Warehouse on Broadway (3951 Broadway).", "source_url": "https://www.facebook.com/events/2817952091991255/", "ticket_url": "https://www.etix.com/ticket/p/63903557/juicebox-kansas-city-warehouse-on-broadway"},
+{"title": "K-State vs. Wichita State Pregame", "venue": "McFadden's Sports Saloon", "neighborhood": "Power & Light", "date": "2026-12-11", "start": "5:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "K-State and Wichita State alumni groups both host pregame parties at this Power & Light sports bar before tip-off at T-Mobile Center.", "source_url": "https://www.facebook.com/events/1638736018054207/", "ticket_url": null},
+{"title": "Jingle Bell Jammies Party", "venue": "Sandbox KC", "neighborhood": "Northland", "date": "2026-12-12", "start": "8:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "Pajama party with holiday cocktails at the Northland bar and games spot (509 NW Barry Rd). Starts at 8.", "source_url": "https://www.facebook.com/events/1776180257610163/", "ticket_url": null},
+{"title": "Arkansauce with MoonShroom", "venue": "recordBar", "neighborhood": "Crossroads", "date": "2026-12-11", "start": "7:00 PM", "category": "Music", "price_min": 30.22, "price_max": 30.22, "free": false, "ticketed": true, "blurb": "Arkansauce headlines with MoonShroom. Ticket listed at $30.22.", "source_url": "https://www.therecordbar.com/shows/arkansauce-moonshroom-11-dec", "ticket_url": "https://www.therecordbar.com/shows/arkansauce-moonshroom-11-dec"},
+{"title": "Hudson Electric EP Release", "venue": "The Brick", "neighborhood": "Crossroads", "date": "2026-12-11", "start": "8:00 PM", "category": "Music", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "Hudson Electric EP release show with CDV, Bailey Walton and Dandelion Lakewood, 8 PM to midnight. Cover not listed.", "source_url": "https://www.thebrickkc.com/thebrickevents/hudson-electric", "ticket_url": null},
+{"title": "DJ Luis presents Baileoteo ft. DJ Turntup", "venue": "The Ship", "neighborhood": "West Bottoms", "date": "2026-12-11", "start": "9:00 PM", "category": "Nightlife", "price_min": 10, "price_max": 15, "free": false, "ticketed": true, "door": true, "blurb": "Reggaeton night with DJ Luis and DJ Turntup spinning Latin and hip-hop, 9 PM to 1 AM. 21+. $10 advance, $15 day of show.", "source_url": "https://www.eventbrite.com/e/dj-luis-presents-baileoteo-ft-dj-turntup-tickets-2004435446378", "ticket_url": "https://www.eventbrite.com/e/dj-luis-presents-baileoteo-ft-dj-turntup-tickets-2004435446378"},
+{"title": "El Rebozo De Maria: Latino Rock n' Roll", "venue": "The Ship, Classic Lounge", "neighborhood": "West Bottoms", "date": "2026-12-11", "start": "10:00 PM", "category": "Music", "price_min": 10, "price_max": 10, "free": false, "ticketed": true, "blurb": "Latino rock in The Ship's Classic Lounge. Doors 9 PM, show 10 PM. 21+.", "source_url": "https://www.eventbrite.com/e/el-rebozo-de-maria-latino-rock-n-roll-tickets-2004546300947", "ticket_url": "https://www.eventbrite.com/e/el-rebozo-de-maria-latino-rock-n-roll-tickets-2004546300947"},
+{"title": "KC Bones", "venue": "recordBar", "neighborhood": "Crossroads", "date": "2026-12-12", "start": "8:00 PM", "category": "Music", "price_min": 15.58, "price_max": 15.58, "free": false, "ticketed": true, "blurb": "Kansas City's Grateful Dead tribute band. Ticket listed at $15.58.", "source_url": "https://www.therecordbar.com/shows/kc-bones-12-dec", "ticket_url": "https://www.therecordbar.com/shows/kc-bones-12-dec"},
+{"title": "Platinum Disco w/ Bill Pile", "venue": "The Ship", "neighborhood": "West Bottoms", "date": "2026-12-12", "start": "10:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "DJ Bill Pile spins funk, soul, disco and boogie on the main stage. Doors 9 PM, music 10 PM to 1 AM. 21+.", "source_url": "https://www.eventbrite.com/e/platinum-disco-w-bill-pile-tickets-2003603903210", "ticket_url": "https://www.eventbrite.com/e/platinum-disco-w-bill-pile-tickets-2003603903210"},
+{"title": "Xmas Explosion 2: Santa's Revenge", "venue": "The Ship, Classic Lounge", "neighborhood": "West Bottoms", "date": "2026-12-12", "start": "10:00 PM", "category": "Music", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Punk-leaning bluegrass night with KC Bear Fighters, Whiskey for the Lady and Cowgirl's Train Set. Doors 9 PM. 21+.", "source_url": "https://www.eventbrite.com/e/xmas-explosion-2-santas-revenge-tickets-2004544802465", "ticket_url": "https://www.eventbrite.com/e/xmas-explosion-2-santas-revenge-tickets-2004544802465"},
+{"title": "Death By Christmas: A Pop-Punk X-Mas Bash", "venue": "The Rino", "neighborhood": "North Kansas City", "date": "2026-12-12", "start": "7:30 PM", "category": "Music", "price_min": 10, "price_max": 10, "free": false, "ticketed": true, "blurb": "Pop-punk bash with Death By Science Fiction, Shotgun Wedding Singer, The Warmups and Niner. Doors 7 PM. All ages.", "source_url": "https://www.therinokc.com/events/2026/12/12/death-by-christmas-featuring-death-by-science-fiction-and-more", "ticket_url": "https://www.therinokc.com/store/death-by-science-fiction-shotgun-wedding-singer-the-warmups"},
+{"title": "FAC MMA Fight Night", "venue": "Cable Dahmer Arena", "neighborhood": "Independence", "date": "2026-12-12", "start": "7:00 PM", "category": "Sports", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "Midwest MMA promotion with pro and amateur bouts. Doors open an hour before the 7 PM start.", "source_url": "https://www.cabledahmerarena.com/events/detail/facmma31", "ticket_url": null},
+{"title": "El Yonki", "venue": "Global Beat Night Club", "neighborhood": "East Kansas City", "date": "2026-12-12", "start": null, "category": "Nightlife", "price_min": 60, "price_max": null, "free": false, "ticketed": true, "blurb": "El Yonki headlines Global Beat Night Club (15015 E US Hwy 40). Doors 9 PM; tickets from $60.", "source_url": "https://www.songkick.com/concerts/43541546-el-yonki-at-global-beat-night-club", "ticket_url": null},
+{"title": "Unhinged VM Cabaret", "venue": "recordBar", "neighborhood": "Crossroads", "date": "2026-12-13", "start": "7:00 PM", "category": "Comedy", "price_min": 12.84, "price_max": 12.84, "free": false, "ticketed": true, "blurb": "Drag and burlesque performers turn real, unhinged voicemails and texts into a comedy cabaret. From KC Comedy Hub.", "source_url": "https://www.therecordbar.com/shows/unhinged-vm-cabaret-by-kc-comedy-hub-13-dec", "ticket_url": "https://www.therecordbar.com/shows/unhinged-vm-cabaret-by-kc-comedy-hub-13-dec"},
+{"title": "Free Sunday Jam Hosted by Levee Town", "venue": "Knuckleheads Saloon", "neighborhood": "East Bottoms", "date": "2026-12-13", "start": "1:00 PM", "category": "Day Party", "price_min": null, "price_max": null, "free": true, "ticketed": false, "blurb": "Free afternoon jam at the East Bottoms roadhouse, 1 to 6 PM. Musicians can sign up and play.", "source_url": "https://www.visitkc.com/events/free-sunday-jam-hosted-by-levee-town/", "ticket_url": null},
+{"title": "Dan Tedesco", "venue": "miniBar", "neighborhood": "Midtown", "date": "2026-12-13", "start": null, "category": "Music", "price_min": 15, "price_max": null, "free": false, "ticketed": true, "blurb": "Dan Tedesco plays the tiny Broadway bar (3810 Broadway). Tickets from $15; start time not listed.", "source_url": "https://www.songkick.com/concerts/43545962-dan-tedesco-at-minibar", "ticket_url": null}
 ],
-CAT:{Music:{c:'#2F3BC9',m:'rings'},Sports:{c:'#0E6E57',m:'stripes'},Holiday:{c:'#A51C2C',m:'stars'},Arts:{c:'#9A6A10',m:'arches'},Comedy:{c:'#C23B78',m:'bubbles'},Food:{c:'#B84A14',m:'dots'},Family:{c:'#1A70A3',m:'confetti'},Nightlife:{c:'#2A2540',m:'beams'},Outdoors:{c:'#3F6E2E',m:'hills'}},
+CHECKED:'Dec 11',
+SPOTS:[{"n": "In The Lowest Ferns", "u": "https://dice.fm/venue/in-the-lowest-ferns-by-nomada-25po"}, {"n": "Fern Bar", "u": "https://www.instagram.com/fernbarkc/"}, {"n": "Bar Phoebe", "u": "https://www.instagram.com/bar__phoebe/"}, {"n": "recordBar", "u": "https://www.therecordbar.com/shows"}, {"n": "The Ship", "u": "https://www.eventbrite.com/o/the-ship-17987405583"}, {"n": "The Brick", "u": "https://www.thebrickkc.com/thebrickevents"}, {"n": "The Rino", "u": "https://www.therinokc.com/events"}, {"n": "Knuckleheads", "u": "https://tickets.knuckleheadskc.com/"}, {"n": "miniBar", "u": "https://www.minibarkc.com/shows"}, {"n": "Power & Light District", "u": "https://powerandlightdistrict.com/events-and-entertainment/events"}, {"n": "The Truman", "u": "https://www.thetrumankc.com/events"}, {"n": "Grinders KC", "u": "https://www.grinderskc.com/tickets"}, {"n": "T-Mobile Center", "u": "https://www.t-mobilecenter.com/events"}, {"n": "Arvest Bank Theatre at the Midland", "u": "https://www.midlandkc.com/events"}, {"n": "Uptown Theater", "u": "https://www.ticketmaster.com/uptown-theater-tickets-kansas-city/venue/49686"}, {"n": "Morton Amphitheater", "u": "https://www.livenation.com/venue/KovZ917ASlK/morton-amphitheater-events"}, {"n": "Azura Amphitheater", "u": "https://www.azuraamp.com/"}, {"n": "Cable Dahmer Arena", "u": "https://www.cabledahmerarena.com/events"}, {"n": "VooDoo at Harrah's", "u": "https://www.caesars.com/harrahs-kansas-city/events/voodoo_calendar"}],
+CAT:{Music:{c:'#2F3BC9',m:'rings'},Sports:{c:'#0E6E57',m:'stripes'},Holiday:{c:'#A51C2C',m:'stars'},Arts:{c:'#9A6A10',m:'arches'},Comedy:{c:'#C23B78',m:'bubbles'},Food:{c:'#B84A14',m:'dots'},Family:{c:'#1A70A3',m:'confetti'},Nightlife:{c:'#2A2540',m:'beams'},Outdoors:{c:'#3F6E2E',m:'hills'},'Day Party':{c:'#8E24AA',m:'confetti'}},
 DAYS:[{k:'2026-12-11',s:'Fri',n:11,l:'Friday, Dec 11'},{k:'2026-12-12',s:'Sat',n:12,l:'Saturday, Dec 12'},{k:'2026-12-13',s:'Sun',n:13,l:'Sunday, Dec 13'}],
 CITIES:['Kansas City, MO','St. Louis, MO','Omaha, NE','Wichita, KS','Denver, CO'],
 PEOPLE:{
@@ -1470,8 +1500,11 @@ const XWHO=[],XCREW=[];
 const who=id=>{const p=PEOPLE[id];if(p)return {id,...p};const a=(S.added||[]).find(x=>x.id===id);if(a)return a;for(const f of XWHO){try{const r=f(id);if(r)return {id,c:'#5B5560',phone:'',h:'',...r}}catch(e){console.error('[W who]',e)}}return {id,n:'Friend',h:'',c:'#5B5560',phone:''}};
 const first=id=>who(id).n.split(' ')[0];
 const ini=id=>who(id).n.split(/\s+/).map(w=>w[0]||'').slice(0,2).join('').toUpperCase();
-const av=(id,cls='')=>`<span class="av ${cls}" style="background:${who(id).c}" aria-hidden="true">${esc(ini(id))}</span>`;
-const meAv=(cls='')=>`<span class="av me ${cls}" aria-hidden="true">You</span>`;
+/* Profile photos are small data: URLs (live crew only); anything else falls back to initials. */
+const PIC_RE=/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;let MEPIC='';
+const avImg=u=>`<img src="${esc(u)}" alt="" decoding="async">`;
+const av=(id,cls='')=>{const p=who(id);return p.photo&&PIC_RE.test(p.photo)?`<span class="av pic ${cls}" aria-hidden="true">${avImg(p.photo)}</span>`:`<span class="av ${cls}" style="background:${p.c}" aria-hidden="true">${esc(ini(id))}</span>`};
+const meAv=(cls='')=>MEPIC?`<span class="av me pic ${cls}" aria-hidden="true">${avImg(MEPIC)}</span>`:`<span class="av me ${cls}" aria-hidden="true">You</span>`;
 const crewOf=id=>{const base=S.crew[id]||{};if(!XCREW.length)return base;let m={...base};for(const f of XCREW){try{const r=f(id,m);if(r)m=r}catch(e){console.error('[W crewMap]',e)}}return m};
 const cnt=(id,st)=>Object.values(crewOf(id)).filter(v=>v===st).length;
 const goingIds=id=>{const c=crewOf(id);return Object.keys(c).filter(f=>c[f]==='going')};
@@ -1567,7 +1600,7 @@ function vDiscover(){
  <div class="chips days" role="group" aria-label="Day">${[{k:'all',l:'All'},...DAYS.map(d=>({k:d.k,l:d.s+' '+d.n}))].map(d=>`<button class="chip" data-a="day" data-v="${d.k}" data-k="day-${d.k}" aria-pressed="${S.day===d.k}">${PLAT==='android'&&S.day===d.k?I.check:''}${d.l}</button>`).join('')}</div></div>
  ${runHooks('discoverSections')}
  <div id="dres">${results()}</div>
- <p class="dfoot">${EV.length} events from <button class="linkbtn" data-a="sources" data-k="src">${hosts.length} city, venue and ticketing sites</button>, checked Dec 11.</p>`;
+ <p class="dfoot">${EV.length} events from <button class="linkbtn" data-a="sources" data-k="src">${hosts.length} venue, promoter and ticketing sites</button>, checked ${esc(DATA.CHECKED||'Dec 11')}.</p>`;
 }
 function openFilters(){openSheet('filters',()=>{const cats=['All',...Object.keys(CAT).filter(c=>EV.some(e=>e.cat===c))],n=filtered().length,nf=nFilt();
  return {title:'Filters',body:`<div class="swrow in"><label for="f-fr"><b>Friends going</b><span class="meta">Only events a friend said Going to</span></label><button id="f-fr" class="sw" role="switch" aria-checked="${S.fr}" data-a="fr" data-k="f-fr"></button></div>
@@ -1910,7 +1943,7 @@ window.W={
  now,evStart,evEnd,status,
  openSheet,closeTop,closeAll,paint,repaintTop,topSheet,openEvent,openInvite,openBuy,openFriend,snack,copy,download,
  errors,
- setRsvp,crewLink,crewMap:fn=>XCREW.push(fn),youRow,openSettings,openCrewList,crewLine,openFilters,openPlanSettings,whoResolver:fn=>XWHO.push(fn),blank,seed
+ setRsvp,crewLink,setMePic:u=>{MEPIC=typeof u==='string'&&PIC_RE.test(u)?u:''},picOk:u=>typeof u==='string'&&PIC_RE.test(u),crewMap:fn=>XCREW.push(fn),youRow,openSettings,openCrewList,crewLine,openFilters,openPlanSettings,whoResolver:fn=>XWHO.push(fn),blank,seed
 };
 })();
 
@@ -2968,12 +3001,17 @@ const db={
 };
 
 /* Names: each person's people/<uid> doc. Cached and kept fresh by one listener. */
-const names={};let namesOn=false;
+const names={},profs={};let namesOn=false;
+const PIC=/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
+function cleanProf(d){const o={};if(typeof d.photo==='string'&&d.photo.length<=150000&&PIC.test(d.photo))o.photo=d.photo;
+ if(typeof d.about==='string')o.about=d.about.replace(/\s+/g,' ').trim().slice(0,160);
+ if(typeof d.ig==='string'&&/^[A-Za-z0-9._]{1,30}$/.test(d.ig))o.ig=d.ig;return o}
+function sameProf(a,b){a=a||{};return a.photo===b.photo&&a.about===b.about&&a.ig===b.ig}
 function watchNames(){
  if(namesOn)return;namesOn=true;
  root.collection('people').onSnapshot(s=>{
   let ch=false;
-  s.forEach(d=>{const n=d.data()&&d.data().name;if(typeof n==='string'&&names[d.id]!==n){names[d.id]=n;ch=true}});
+  s.forEach(d=>{if(d.metadata&&d.metadata.hasPendingWrites)return;const x=d.data()||{},n=x.name;if(typeof n==='string'&&names[d.id]!==n){names[d.id]=n;ch=true}const p=cleanProf(x);if(!sameProf(profs[d.id],p)){profs[d.id]=p;ch=true;if(auth&&auth.currentUser&&d.id===auth.currentUser.uid&&window.W&&W.setMePic)W.setMePic(p.photo||'')}});
   if(ch&&window.W&&W.live&&W.live.status()==='live')W.update();
  },()=>{});
 }
@@ -2992,6 +3030,16 @@ const user={
   return out;
  }
 };
+
+/* Direct access for web-only features (spots and tips, see web/spots.js). */
+window.WEB_FS={ready:()=>boot().then(uid=>({root,uid})),name:id=>names[id]||'',watchNames,prof:id=>profs[id]||{},
+ myName:()=>savedName(),
+ /* Saves my name and profile details to people/<uid>, merged so other fields stay. */
+ async saveProfile(p){const uid=await boot();const d={ts:Date.now()};
+  if(typeof p.name==='string'&&p.name){d.name=p.name;names[uid]=p.name;try{localStorage.setItem(NAME_KEY,p.name)}catch(e){}}
+  d.photo=p.photo||'';d.about=p.about||'';d.ig=p.ig||'';
+  await root.collection('people').doc(uid).set(d,{merge:true});profs[uid]=cleanProf(d);return uid},
+ mine:async()=>{const uid=await boot();if(profs[uid]&&Object.keys(profs[uid]).length)return profs[uid];try{const d=await root.collection('people').doc(uid).get({source:'server'});profs[uid]=cleanProf(d.exists?d.data():{})}catch(e){profs[uid]={}}return profs[uid]}};
 
 window.claude={use:n=>n==='db'?boot().then(()=>db).catch(()=>null):n==='user'?boot().then(()=>user).catch(()=>null):Promise.resolve(null)};
 
@@ -3016,6 +3064,123 @@ function hookName(){
  else setTimeout(askName,400);
 }
 window.WEB_AFTER_START=hookName;
+})();
+
+</script>
+<script>
+/* Weekender web: Spots and tips. The crew keeps a list of bars, clubs and promoters to watch, and can drop
+   tips (a link or flyer text). The Thursday refresh reads both from Firestore and checks them for the weekend.
+   Firestore: groups/<g>/spots/<uid> {list:[{n,u,ts}]}, groups/<g>/tips/<uid> {list:[{t,ts}]}. Each person writes only their own doc. */
+(()=>{
+'use strict';
+const W=window.W;if(!W||!W.hook)return;
+const {esc,I}=W;
+const MAX=50;
+const BUILT=(window.WDATA&&WDATA.SPOTS)||[];
+let FS=null,ME='',ALL={},TIPS={},on=false,bad='';
+const live=()=>!!(window.WEB_FS&&W.crewLink&&W.crewLink());
+const mine=()=>ALL[ME]||[];
+const myTips=()=>TIPS[ME]||[];
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
+function normUrl(v){v=String(v||'').trim();if(!v)return '';
+ if(/^@[A-Za-z0-9._]{1,30}$/.test(v))return 'https://www.instagram.com/'+v.slice(1)+'/';
+ if(!/^https?:\/\//i.test(v)&&/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(v))v='https://'+v;
+ try{const u=new URL(v);return /^https?:$/.test(u.protocol)?u.href:null}catch(e){return null}}
+function people(){const seen=new Set(BUILT.map(s=>s.n.toLowerCase())),out=[];
+ for(const uid in ALL)for(const s of ALL[uid]){const k=s.n.toLowerCase();if(seen.has(k))continue;seen.add(k);out.push({...s,by:uid})}
+ return out.sort((a,b)=>b.ts-a.ts)}
+const count=()=>BUILT.length+people().length;
+async function start(){if(on||!live())return;on=true;
+ try{const r=await window.WEB_FS.ready();FS=r.root;ME=r.uid;window.WEB_FS.watchNames&&window.WEB_FS.watchNames();
+  const grab=(kind,into)=>FS.collection(kind).onSnapshot(s=>{const m={};s.forEach(d=>{const l=d.data()&&d.data().list;if(Array.isArray(l))m[d.id]=l.filter(x=>x&&typeof x==='object')});
+   for(const k in into)delete into[k];Object.assign(into,m);paint()},e=>console.warn('[spots]',kind,e&&e.code));
+  grab('spots',ALL);grab('tips',TIPS);
+ }catch(e){console.warn('[spots] start',e);on=false}}
+function paint(){const t=W.topSheet&&W.topSheet();if(t&&t.key==='spots')W.repaintTop();else if(W.tab==='discover')W.update()}
+async function save(kind,list){if(!FS)throw new Error('offline');await FS.collection(kind).doc(ME).set({list,ts:Date.now()})}
+
+function row(s,rm){const h=s.u?host(s.u):'';const who=s.by&&s.by!==ME?(window.WEB_FS.name(s.by)||'Someone'):s.by?'You':'';
+ return `<li class="sp-row"><span class="nm"><b>${esc(s.n)}</b><span class="meta">${[h&&(s.u?`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(h)}</a>`:''),who&&'added by '+esc(who)].filter(Boolean).join(' · ')||'Venue site'}</span></span>${rm?`<button type="button" class="icon-btn" data-a="sp-rm" data-v="${esc(String(s.ts))}" data-k="sp-rm-${esc(String(s.ts))}" aria-label="Remove ${esc(s.n)}">${I.close}</button>`:''}</li>`}
+function render(){
+ const L=people(),T=myTips();
+ const intro=`<p class="meta">Every Thursday Weekender checks these spots’ sites, Posh, Eventbrite and ticket pages for the weekend’s parties and shows, then adds what it can confirm.</p>`;
+ if(!live())return {title:'Spots we watch',body:intro+`<p class="fine">This is the demo. Open your crew link to add spots and tips.</p><h3 class="lbl">Watching ${BUILT.length}</h3><ul class="sp-list">${BUILT.map(s=>row(s,false)).join('')}</ul>`};
+ const form=`<form id="spf" novalidate><label class="fld"><span>Bar, club or promoter</span><input id="sp-n" name="n" maxlength="60" autocomplete="off" placeholder="Bar Phoebe"${bad==='n'?' aria-invalid="true" aria-describedby="sp-ne"':''}></label>${bad==='n'?'<p id="sp-ne" class="err">Enter a name.</p>':''}
+  <label class="fld"><span>Link (optional)</span><input id="sp-u" name="u" maxlength="300" inputmode="url" autocomplete="off" placeholder="Website, @instagram, Posh or Eventbrite"${bad==='u'?' aria-invalid="true" aria-describedby="sp-ue"':''}></label>${bad==='u'?'<p id="sp-ue" class="err">That link doesn’t look right. Try a full web address or an @handle.</p>':''}
+  <button class="btn pri full" type="submit" data-k="sp-add">${I.plus}Add spot</button></form>`;
+ const tipf=`<h3 class="lbl">Send a tip</h3><form id="tipf" novalidate><label class="fld"><span>Link or details</span><textarea id="tp-t" name="t" rows="2" maxlength="400" placeholder="Casio at Bar Phoebe, Fri 10 PM, or paste a flyer link"${bad==='t'?' aria-invalid="true" aria-describedby="tp-te"':''}></textarea></label>${bad==='t'?'<p id="tp-te" class="err">Add a link or a few words about the party.</p>':''}
+  <button class="btn sec full" type="submit" data-k="tp-add">Send tip</button></form>
+  ${T.length?`<ul class="sp-list">${T.map(t=>`<li class="sp-row"><span class="nm"><b>${esc(t.t)}</b><span class="meta">Waiting for the next check</span></span><button type="button" class="icon-btn" data-a="tp-rm" data-v="${esc(String(t.ts))}" data-k="tp-rm-${esc(String(t.ts))}" aria-label="Delete this tip">${I.close}</button></li>`).join('')}</ul>`:''}`;
+ return {title:'Spots we watch',body:intro+form+(L.length?`<h3 class="lbl">Added by the crew <span class="meta">${L.length}</span></h3><ul class="sp-list">${L.map(s=>row(s,s.by===ME)).join('')}</ul>`:'')+tipf+`<h3 class="lbl">Always watching <span class="meta">${BUILT.length}</span></h3><ul class="sp-list">${BUILT.map(s=>row(s,false)).join('')}</ul><p class="fine">Spots and tips are shared with everyone who has your crew link.</p>`};
+}
+function open(){bad='';start();W.openSheet('spots',render)}
+
+W.hook('discoverSections',()=>`<div class="spbar"><span>${I.pin}Watching ${count()} spots for parties</span><button type="button" class="linkbtn" data-a="sp-open" data-k="sp-open">${live()?'Add a spot or tip':'See spots'}</button></div>`);
+W.hook('youSections',()=>`<div class="ylist"><button type="button" class="yrow" data-a="sp-open" data-k="y-sp" aria-haspopup="dialog"><span class="yi">${I.pin}</span><span class="nm"><b>Spots we watch</b><span class="meta">${count()} spot${count()===1?'':'s'}: bars, clubs and promoters</span></span>${I.chevR||''}</button></div>`);
+W.on('sp-open',open);
+W.onSubmit('spf',async fm=>{const n=fm.elements.n.value.replace(/\s+/g,' ').trim().slice(0,60),u=normUrl(fm.elements.u.value);
+ if(!n){bad='n';W.repaintTop();document.getElementById('sp-n')?.focus();return}
+ if(u===null){bad='u';W.repaintTop();document.getElementById('sp-u')?.focus();return}
+ bad='';const l=mine().slice();if(l.length>=MAX){W.snack(`You can add up to ${MAX} spots. Remove one first.`);return}
+ if(people().concat(BUILT).some(s=>s.n.toLowerCase()===n.toLowerCase())){W.snack(`${n} is already on the list`);return}
+ l.unshift({n,u:u||'',ts:Date.now()});ALL[ME]=l;W.repaintTop();
+ try{await save('spots',l);W.snack(`Added ${n}. It gets checked Thursday.`)}catch(e){W.snack('Couldn’t save. Check your connection and try again.')}});
+W.onSubmit('tipf',async fm=>{const t=fm.elements.t.value.replace(/\s+/g,' ').trim().slice(0,400);
+ if(!t){bad='t';W.repaintTop();document.getElementById('tp-t')?.focus();return}
+ bad='';const l=myTips().slice();if(l.length>=MAX)l.pop();l.unshift({t,ts:Date.now()});TIPS[ME]=l;W.repaintTop();
+ try{await save('tips',l);W.snack('Tip sent. It gets checked before the next refresh.')}catch(e){W.snack('Couldn’t save. Check your connection and try again.')}});
+W.on('sp-rm',async el=>{const ts=+el.dataset.v,l=mine().filter(s=>s.ts!==ts);ALL[ME]=l;W.repaintTop();try{await save('spots',l)}catch(e){W.snack('Couldn’t save. Try again.')}});
+W.on('tp-rm',async el=>{const ts=+el.dataset.v,l=myTips().filter(s=>s.ts!==ts);TIPS[ME]=l;W.repaintTop();try{await save('tips',l)}catch(e){W.snack('Couldn’t save. Try again.')}});
+W.listen&&W.listen('start',()=>start());
+start();
+})();
+
+</script>
+<script>
+/* Weekender web: your profile (photo, name, a line about you, Instagram handle), shared with your crew.
+   Photos are cropped to a 256px square JPEG in the browser and stored inline in people/<uid> (no file storage needed). */
+(()=>{
+'use strict';
+const W=window.W,FS=window.WEB_FS;if(!W||!W.youRow||!FS)return;
+const {esc,I}=W;
+let UID='',DRAFT=null,BUSY=false,bad='';
+const me=()=>UID?FS.prof(UID):{};
+const igClean=v=>String(v||'').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').replace(/^@/,'').replace(/\/.*$/,'');
+async function load(){try{const r=await FS.ready();UID=r.uid;await FS.mine();W.setMePic(me().photo||'');W.update()}catch(e){}}
+async function shrink(file){
+ if(!file||!/^image\//.test(file.type||'image/'))throw new Error('type');
+ const url=URL.createObjectURL(file);
+ try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('decode'));i.src=url});
+  const S=256,s=Math.min(img.naturalWidth,img.naturalHeight);if(!s)throw new Error('empty');
+  const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+  x.drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,S,S);
+  let q=.85,out=c.toDataURL('image/jpeg',q);while(out.length>120000&&q>.4){q-=.15;out=c.toDataURL('image/jpeg',q)}
+  return out}finally{URL.revokeObjectURL(url)}}
+function render(){
+ const ME=me(),pic=DRAFT!==null?DRAFT:(ME.photo||''),nm=FS.myName()||'';
+ const prev=pic?`<span class="av pic xl" aria-hidden="true"><img src="${esc(pic)}" alt=""></span>`:`<span class="av me xl" aria-hidden="true">You</span>`;
+ return `<form id="pff" novalidate><div class="pf-top">${prev}<div class="pf-acts"><label class="btn sec sm pf-file" data-k="pf-pick">${I.plus}${pic?'Change photo':'Add a photo'}<input type="file" accept="image/*" data-c="pf-file" class="sr" aria-label="${pic?'Change photo':'Add a photo'}"></label>${pic?`<button type="button" class="btn sec sm" data-a="pf-nopic" data-k="pf-nopic">Remove photo</button>`:''}${bad==='p'?'<p class="err" role="alert">That file didn’t work. Try a JPEG or PNG photo.</p>':''}</div></div>
+ <label class="fld"><span>Name</span><input id="pf-n" name="n" maxlength="40" autocomplete="given-name" value="${esc(nm)}"${bad==='n'?' aria-invalid="true" aria-describedby="pf-ne"':''}></label>${bad==='n'?'<p id="pf-ne" class="err">Enter a name so friends know who you are.</p>':''}
+ <label class="fld"><span>About you (optional)</span><textarea id="pf-a" name="a" rows="2" maxlength="160" placeholder="Usual spots, go-to drink, what you’re down for">${esc(me().about||'')}</textarea></label>
+ <label class="fld"><span>Instagram (optional)</span><input id="pf-i" name="i" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourhandle" value="${me().ig?'@'+esc(me().ig):''}"${bad==='i'?' aria-invalid="true" aria-describedby="pf-ie"':''}></label>${bad==='i'?'<p id="pf-ie" class="err">Use letters, numbers, periods or underscores, up to 30.</p>':''}
+ <p class="fine">Your photo and details are shared with everyone who has your crew link.</p>
+ <button class="btn pri full" type="submit" data-k="pf-save"${BUSY?' disabled':''}>${BUSY?'Saving…':'Save profile'}</button></form>`;
+}
+W.youRow({key:'profile',label:'Your profile',title:'Your profile',icon:I.users,sub:()=>me().photo||me().about?(FS.myName()||'Your profile'):'Add a photo and a line about you',render});
+W.onChange('pf-file',async el=>{const f=el.files&&el.files[0];if(!f)return;try{DRAFT=await shrink(f);bad=''}catch(e){bad='p'}W.repaintTop()});
+W.on('pf-nopic',()=>{DRAFT='';W.repaintTop()});
+W.onSubmit('pff',async fm=>{
+ const n=fm.elements.n.value.replace(/\s+/g,' ').trim().slice(0,40),a=fm.elements.a.value.replace(/\s+/g,' ').trim().slice(0,160),ig=igClean(fm.elements.i.value);
+ if(!n){bad='n';W.repaintTop();document.getElementById('pf-n')?.focus();return}
+ if(ig&&!/^[A-Za-z0-9._]{1,30}$/.test(ig)){bad='i';W.repaintTop();document.getElementById('pf-i')?.focus();return}
+ bad='';BUSY=true;W.repaintTop();
+ const photo=DRAFT!==null?DRAFT:(me().photo||'');
+ try{await FS.saveProfile({name:n,photo,about:a,ig});DRAFT=null;W.setMePic(photo);BUSY=false;W.closeTop();W.update();W.snack('Profile saved')}
+ catch(e){BUSY=false;W.repaintTop();W.snack('Couldn’t save. Check your connection and try again.')}});
+/* Friend sheet: show their line and Instagram. */
+W.hook('friendActions',f=>{const p=W.who(f);if(!p.live||(!p.about&&!p.ig))return '';
+ return `<div class="pf-about">${p.about?`<p>${esc(p.about)}</p>`:''}${p.ig?`<a class="btn sec sm" href="https://www.instagram.com/${esc(p.ig)}/" target="_blank" rel="noopener">@${esc(p.ig)} on Instagram ${I.ext||''}</a>`:''}</div>`});
+W.listen&&W.listen('start',load);load();
 })();
 
 </script>
@@ -3362,7 +3527,7 @@ W.crewMap((eid,map)=>{
  if(add)for(const u in add)if(!isMine(u))m[u]=add[u];
  return m;
 });
-W.whoResolver(id=>isPeer(id)?{n:nameOf(id),h:HANDLE,c:color(id),phone:'',live:true}:null);
+W.whoResolver(id=>{if(!isPeer(id))return null;const x=WEB&&window.WEB_FS&&WEB_FS.prof?WEB_FS.prof(id):{};return {n:nameOf(id),h:x.ig?'@'+x.ig:HANDLE,c:color(id),phone:'',live:true,photo:x.photo||'',about:x.about||'',ig:x.ig||''}});
 W.badge('you',()=>L.unseen);
 
 const LBL={
