@@ -823,6 +823,11 @@ button.yrow{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 .chfr .nm .meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* web: Chats empty state actions */
 .ch-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+/* web: whole-crew chat */
+.chcrew{display:grid;place-items:center;width:52px;height:52px;border-radius:10px;flex:none;background:var(--grad,var(--brand));color:#fff}
+.chcrew svg{width:24px;height:24px}
+.chm.chm-s{cursor:default}
+.ch-solo{margin:18px 0 6px}
 
 </style>
 <style>
@@ -2203,6 +2208,10 @@ W.calKit={buildICS,fold,escTxt,at,local,utc,chiOffset,isoLocal,isoUTC,googleUrl,
 const W=window.W;if(!W)return;
 const {esc,I}=W;
 const WEB=!!window.WEB_CFG;
+/* web: one chat for everyone with the crew link, kept under the thread id 'crew' (not an event). */
+const CREW='crew',isC=id=>id===CREW,crewOn=()=>WEB&&!!W.crewLink();
+const okId=id=>isC(id)?crewOn():!!W.E(id);
+const crewMem=()=>['me'].concat(W.live&&typeof W.live.people==='function'?W.live.people():[]);
 const MAXLEN=500,CAP=200;
 const UP=W.ic('<path d="M12 19V5M6 11l6-6 6 6"/>');
 
@@ -2254,7 +2263,7 @@ const inPlan=eid=>{const r=W.S.rsvp[eid];return r==='going'||r==='maybe'||W.tix(
 const members=eid=>{const c=W.crewOf(eid);return (inPlan(eid)?['me']:[]).concat(Object.keys(c).filter(f=>c[f]!=='no').sort((a,b)=>(ORD[c[a]]??3)-(ORD[c[b]]??3)))};
 const hasCrew=eid=>Object.keys(W.crewOf(eid)).length>0;
 const listed=()=>W.myPlans().filter(e=>hasCrew(e.id)||(WEB&&(W.status(e)!=='past'||!!lastMsg(e.id))));
-const sorted=()=>listed().map(e=>({e,m:lastMsg(e.id)})).sort((a,b)=>(b.m?b.m.ts:0)-(a.m?a.m.ts:0)||(b.m?b.m.n:0)-(a.m?a.m.n:0));
+const sorted=()=>{const L=listed().map(e=>({e,m:lastMsg(e.id)})).sort((a,b)=>(b.m?b.m.ts:0)-(a.m?a.m.ts:0)||(b.m?b.m.n:0)-(a.m?a.m.n:0));return crewOn()?[{e:{id:CREW,title:'Your crew'},m:lastMsg(CREW)}].concat(L):L};
 
 /* ---------- where the user is looking ---------- */
 const MQ=window.matchMedia?window.matchMedia('(min-width:1024px)'):null;
@@ -2273,7 +2282,7 @@ function sys(eid,f,text,k){const t=th(eid),L=t.m[t.m.length-1];
  if(k&&COAL[k]&&L&&L.s&&L.k===k&&L.f===f){L.t=text;L.ts=nowT();return L}
  return push(eid,{f,t:text,s:1,k})}
 function send(eid,text,k){
- const e=W.E(eid);text=String(text==null?'':text).trim().slice(0,k==='roster'?1500:MAXLEN);if(!e||!text)return null;
+ text=String(text==null?'':text).trim().slice(0,k==='roster'?1500:MAXLEN);if(!okId(eid)||!text)return null;
  const x=push(eid,{f:'me',t:text,k});markRead(eid);
  W.emit('msg',{eid,text});
  SENDL.slice().forEach(fn=>{try{fn({eid,text,ts:x.ts,id:x.id})}catch(err){console.error('[chat onSend]',err)}});
@@ -2363,7 +2372,16 @@ function msgsHtml(eid){
 const meetChip=(eid,mt,P)=>mt&&mt.spot?`<button type="button" class="chip" data-a="chat-quick" data-id="${eid}" data-kind="meet" data-k="${P}cqm">${I.pin}Share meet-up spot</button>`
  :`<button type="button" class="chip" data-a="meet" data-id="${eid}" data-k="${P}cqm">${I.pin}Set meet-up spot</button>`;
 /* Shared by the thread sheet (mobile and tablet) and the thread pane (two-pane Chats from 1024px). */
+function composer(eid,pane){const P=pane?'p':'',dr=DRAFT[eid]||'';
+ return `<form id="chat${pane?'p':'f'}-${eid}" class="chcomp" data-id="${eid}" autocomplete="off" novalidate><input class="chcin" name="t" type="text" data-keep data-k="${P}cin" maxlength="${MAXLEN}" placeholder="Message the crew" aria-label="Message the crew" enterkeyhint="send" autocomplete="off" value="${esc(dr)}"><button class="chsend" type="submit" data-k="${P}csend" aria-label="Send message"${dr.trim()?'':' disabled'}>${W.platform==='android'?I.send:UP}</button></form>`}
+function crewParts(pane){const P=pane?'p':'',mem=crewMem(),names=mem.map(nm1),shown=names.slice(0,3).join(', ')+(names.length>3?` +${names.length-3}`:'');
+ const title=`<span class="chtt">Your crew</span><span class="chm chm-s"><span class="avs" aria-hidden="true">${mem.slice(0,3).map(f=>avOf(f,'sm')).join('')}</span><span class="chmn">${esc(shown)}</span><span class="sr">. In this chat: ${esc(W.list(names))}</span></span>`;
+ const body=`<p class="chnote">${I.users}<span>Everyone with your crew link is in this chat. Plan chats stay with the people in that plan.</span></p><ol class="chmsgs" aria-label="Messages">${msgsHtml(CREW)}</ol>`;
+ const qs=['What’s the move tonight?','Who’s free Saturday?','I’m in'];
+ const foot=`<div class="chqrs" role="group" aria-label="Quick replies">${qs.map((q,i)=>`<button type="button" class="chip" data-a="chat-quick" data-id="${CREW}" data-v="${esc(q)}" data-k="${P}cq${i}">${esc(q)}</button>`).join('')}<button type="button" class="chip" data-a="addf" data-k="${P}cqi" aria-haspopup="dialog">${I.userPlus}Invite friends</button></div>`+composer(CREW,pane);
+ return {title,body,foot}}
 function threadParts(eid,pane){
+ if(isC(eid))return crewParts(pane);
  const e=W.E(eid),P=pane?'p':'',mem=members(eid),names=mem.map(nm1),past=W.status(e)==='past',mt=W.S.meet[eid],d=W.D(e.date);
  const shown=names.slice(0,3).join(', ')+(names.length>3?` +${names.length-3}`:'');
  const title=`<span class="chtt">${esc(e.title)}</span><button type="button" class="chm" data-a="chat-crew" data-id="${eid}" data-k="${P}chm"><span class="avs" aria-hidden="true">${mem.slice(0,3).map(f=>avOf(f,'sm')).join('')}</span><span class="chmn">${esc(shown)}</span><span class="sr">. In this chat: ${esc(W.list(names))}. Show ${past?'who went':"who's coming"}</span>${I.chevR}</button>`;
@@ -2378,7 +2396,7 @@ function threadParts(eid,pane){
 
 /* ---------- thread sheet ---------- */
 function threadRender(eid){return sh=>{
- if(!W.E(eid))return {title:'Chat',body:'<p class="meta">This plan is no longer available.</p>'};
+ if(!okId(eid))return {title:'Chat',body:'<p class="meta">This plan is no longer available.</p>'};
  if(W.topSheet()===sh&&markRead(eid))bump();
  const p=threadParts(eid,false);return {title:p.title,cls:'chat',body:p.body,foot:p.foot};
 }}
@@ -2398,7 +2416,7 @@ function watchVV(){if(VV||!window.visualViewport)return;VV=1;const vv=window.vis
   const kb=typing&&Math.abs((vv.scale||1)-1)<.01?Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)):0;root.style.setProperty('--chkb',(kb>80?kb:0)+'px')};
  vv.addEventListener('resize',f);vv.addEventListener('scroll',f);document.addEventListener('focusin',f);document.addEventListener('focusout',()=>setTimeout(f,60));f()}
 function openChat(eid){
- if(!W.E(eid))return;bindDoc();
+ if(!okId(eid))return;bindDoc();
  let top=W.topSheet();
  if(top&&top.key==='chat:'+eid){top.el.focus({preventScroll:true});return}
  const o=OPEN[eid];
@@ -2414,19 +2432,24 @@ function onSend(fm){const eid=fm.dataset.id,i=fm.elements.t;if(!i)return;const v
  i.value='';DRAFT[eid]='';const id=fm.id;send(eid,v);
  const n=document.getElementById(id),ni=n&&n.elements.t;if(ni&&document.activeElement!==ni)ni.focus({preventScroll:true})}
 W.EV.forEach(e=>{W.onSubmit('chatf-'+e.id,onSend);W.onSubmit('chatp-'+e.id,onSend)});
+W.onSubmit('chatf-'+CREW,onSend);W.onSubmit('chatp-'+CREW,onSend);
 function refreshUnder(){setTimeout(()=>{const t=W.topSheet();
  if(t){if(t.key.startsWith('chat:')&&unread(t.key.slice(5)))W.repaintTop()}
  else if(W.tab==='chats'&&wide()){const s=selEid();if(s&&unread(s)){markRead(s);W.update()}}},0)}
 
 /* ---------- Chats view ---------- */
+function crewRow(sel){const id=CREW,u=unread(id),m=lastMsg(id),ty=TYPING[id]||[],n=crewMem().length;
+ const pv=ty.length?`${W.first(ty[0])} is typing…`:m?preview(m):'Talk to everyone in your crew';
+ return `<li><button type="button" class="chr${u?' un':''}${sel===id?' on':''}" data-a="chat-open" data-id="${id}" data-k="chr-${id}"${sel!==undefined?` aria-current="${sel===id}"`:''}><span class="chcrew" aria-hidden="true">${I.users}</span><span class="chb"><span class="chl1"><span class="cht">Your crew</span>${m?`<span class="chtm">${esc(ago(m.ts))}</span>`:''}</span><span class="chl2"><span class="chp${ty.length?' typ':''}">${esc(pv)}</span>${u?`<span class="chub" aria-hidden="true">${u>9?'9+':u}</span><span class="sr">, ${u} unread</span>`:''}</span><span class="chl3">${esc(`${n} ${n===1?'person':'people'} · everyone with your link`)}</span></span></button></li>`}
 function row(o,sel){
+ if(isC(o.e.id))return crewRow(sel);
  const e=o.e,id=e.id,u=unread(id),m=o.m,ty=TYPING[id]||[],s=W.status(e),g=W.attendees(id).length;
  const pv=ty.length?`${W.first(ty[0])} is typing…`:m?preview(m):'No messages yet. Say hi!';
  const label=[e.title,s==='live'?'Happening now':s==='past'?'Ended':'',u?`${u} unread`:'',pv,m?agoLong(m.ts):''].filter(Boolean).map(x=>/[.!?…]$/.test(x)?x:x+'.').join(' ');
  return `<li><button type="button" class="chr${u?' un':''}${sel===id?' on':''}" data-a="chat-open" data-id="${id}" data-k="chr-${id}"${sel!==undefined?` aria-current="${sel===id}"`:''}>${W.art(e,'xs')}<span class="chb"><span class="chl1"><span class="cht">${esc(e.title)}</span>${m?`<span class="chtm">${esc(ago(m.ts))}</span>`:''}</span><span class="chl2"><span class="chp${ty.length?' typ':''}">${esc(pv)}</span>${u?`<span class="chub" aria-hidden="true">${u>9?'9+':u}</span><span class="sr">, ${u} unread</span>`:''}</span><span class="chl3">${esc(`${W.D(e.date).s} · ${W.tm(e)} · ${g} going`)}${W.liveTag(e)}</span></span></button></li>`;
 }
 const NOTE0='<p class="fine">Prototype: chats and replies are simulated. Each chat only includes the people invited to that plan.</p>';
-const noteTxt=()=>WEB&&W.crewLink()?'<p class="fine">Each chat is just for the people in your crew who join that plan.</p>':NOTE0;
+const noteTxt=()=>WEB&&W.crewLink()?'<p class="fine">Your crew chat includes everyone with your link. Plan chats are just for the people in that plan.</p>':NOTE0;
 function vChats(){
  bindDoc();
  let L=sorted();const W2=wide()&&L.length;let sel;
@@ -2434,7 +2457,8 @@ function vChats(){
  const tot=L.reduce((a,o)=>a+unread(o.e.id),0);
  const head=`<header class="top"><div><h1>Chats</h1><p class="sub">${L.length?`${L.length} crew chat${L.length>1?'s':''}${tot?` · ${tot} unread`:''}`:'Group chats for your plans'}</p></div>${WEB?`<div class="hr"><button type="button" class="icon-btn" data-a="ch-new" data-k="ch-new" aria-label="Start a crew chat" aria-haspopup="dialog">${I.plus}</button></div>`:''}</header>`;
  if(!L.length)return `<div class="narrow chview">${head}<div class="empty">${W.stubArt()}<h3>No crew chats yet</h3>${WEB?`<p>Pick a plan to start a group chat. Everyone in your crew who joins that plan is in it.</p><div class="ch-acts"><button type="button" class="btn pri" data-a="ch-new" data-k="ch-new0" aria-haspopup="dialog">Start a chat</button><button type="button" class="btn sec" data-a="addf" data-k="ch-inv" aria-haspopup="dialog">Invite friends</button></div>`:`<p>Every plan you share with friends gets a group chat with just that crew. RSVP to something and invite people to start one.</p><a class="btn pri" href="#plans" data-k="ch-plans">Go to plans</a>`}</div></div>`;
- if(!W2)return `<div class="narrow chview">${head}<ul class="chl" aria-label="Crew chats">${L.map(o=>row(o)).join('')}</ul>${noteTxt()}</div>`;
+ const solo=crewOn()&&L.length===1?`<div class="ch-acts ch-solo"><button type="button" class="btn sec" data-a="ch-new" data-k="ch-new1" aria-haspopup="dialog">Start a plan chat</button></div>`:'';
+ if(!W2)return `<div class="narrow chview">${head}<ul class="chl" aria-label="Crew chats">${L.map(o=>row(o)).join('')}</ul>${solo}${noteTxt()}</div>`;
  /* two-pane: list left, selected thread right. Keep the pane's scroll position across re-renders. */
  const old=W.$('#view .chscroll'),prev=old?{id:old.dataset.id,sig:old.dataset.sig,top:old.scrollTop,nb:old.scrollHeight-old.scrollTop-old.clientHeight<60}:null;
  const sig=sigOf(sel),L0=lastMsg(sel),mine=!!L0&&L0.f==='me',p=threadParts(sel,true);
@@ -2443,7 +2467,7 @@ function vChats(){
  +`<section class="chpane" aria-labelledby="chpt"><div class="chph"><h2 id="chpt">${p.title}</h2></div><div class="chscroll" data-id="${sel}" data-sig="${esc(sig)}">${p.body}</div><div class="chpf">${p.foot}</div></section></div></div>`;
 }
 W.view('chats',vChats,'chats');
-W.badge('chats',()=>listed().reduce((a,e)=>a+unread(e.id),0));
+W.badge('chats',()=>listed().reduce((a,e)=>a+unread(e.id),0)+(crewOn()?unread(CREW):0));
 
 /* ---------- Who's coming ---------- */
 function pRow(eid,f){const p=W.who(f),n=esc(p.n);
@@ -2520,7 +2544,7 @@ W.on('ch-new',openNewChat);
 W.on('ch-pick',el=>{const id=el.dataset.id,r=W.S.rsvp[id];W.closeTop();if(r!=='going'&&r!=='maybe')W.setRsvp(id,'going');openChat(id)});
 W.on('chat-crew',el=>openCrew(el.dataset.id));
 W.on('chat-text',el=>openText(el.dataset.id));
-W.on('chat-quick',el=>{const eid=el.dataset.id;if(!W.E(eid))return;
+W.on('chat-quick',el=>{const eid=el.dataset.id;if(!okId(eid))return;
  if(el.dataset.kind==='meet'){const mt=W.S.meet[eid];if(!mt||!mt.spot)return;send(eid,`Let's meet at ${mt.spot}${mt.time?' at '+W.fmtTime(mt.time):''}`,'meet');return}
  send(eid,el.dataset.v)});
 W.on('chat-post',el=>{const eid=el.dataset.id;if(!W.E(eid))return;send(eid,rosterText(eid),'roster');
@@ -2548,13 +2572,15 @@ W.hook('friendActions',fid=>{const L=listed().filter(e=>W.crewOf(e.id)[fid]);if(
 /* ---------- API for js/live.js ---------- */
 W.chat=Object.assign(W.chat||{},{
  /* Append a message from anyone in the crew (who = person id or 'me'). Deduped by id. Live messages never trigger simulated replies. */
- post(eid,o){o=o||{};if(!W.E(eid))return null;const text=String(o.text==null?'':o.text).trim().slice(0,1000);const who=o.who==='me'?'me':String(o.who||'');if(!text||!who)return null;
+ post(eid,o){o=o||{};if(!okId(eid))return null;const text=String(o.text==null?'':o.text).trim().slice(0,1000);const who=o.who==='me'?'me':String(o.who||'');if(!text||!who)return null;
   if(o.id&&(peek(eid)||{m:[]}).m.some(m=>m.id===String(o.id)))return null;
   const x=push(eid,{f:who,t:text,id:o.id?String(o.id):mid(),ts:Number.isFinite(+o.ts)&&+o.ts>0?+o.ts:undefined,live:!!o.live});
   if(x.f!=='me'&&viewing(eid))say(`${nm1(x.f)}: ${text}`);
   W.update();return {id:x.id,ts:x.ts}},
  /* fn({eid, text, ts, id}) runs every time the user sends, after the message is stored here. */
  onSend(fn){if(typeof fn==='function')SENDL.push(fn)},
+ /* Open a thread: an event id, or 'crew' for the whole-crew chat on the web. */
+ open:openChat,
  /* Copy of a thread: [{id, who, text, ts, sys, kind, live}] */
  thread(eid){const t=peek(eid);return t?t.m.map(m=>({id:m.id,who:m.f,text:m.t,ts:m.ts,sys:!!m.s,kind:m.k||null,live:!!m.live})):[]},
  /* Empty every thread (no sample history) and stop pending simulated replies. Core W.blank() calls this. */
@@ -3021,6 +3047,8 @@ W.listen('start',()=>{started=true});
 /* ---------- helpers ---------- */
 const num=v=>typeof v==='number'&&Number.isFinite(v)?v:0;
 const okE=e=>typeof e==='string'&&!!W.E(e);
+/* chat messages may also go to the whole-crew chat ('crew') on the web */
+const okM=e=>okE(e)||(WEB&&e==='crew');
 const isSample=id=>!!(W.PEOPLE&&Object.prototype.hasOwnProperty.call(W.PEOPLE,id))||(W.S.added||[]).some(a=>a&&a.id===id);
 const okUid=id=>typeof id==='string'&&id.length>0&&id.length<=200&&id!=='me'&&!isSample(id);
 const color=id=>{const P=W.PAL&&W.PAL.length?W.PAL:['#5B5560'];return P[W.hsh(id)%P.length]};
@@ -3047,7 +3075,7 @@ const NORM={
   return {m}},
  msgs(d){const list=[],ids=new Set(),A=d&&Array.isArray(d.list)?d.list.slice(-MAXMSG*2):[];
   for(const x of A){if(!x||typeof x!=='object')continue;const id=typeof x.id==='string'&&ID_RE.test(x.id)?x.id:null;
-   const text=typeof x.text==='string'?x.text.slice(0,MAXTXT):'';if(!id||ids.has(id)||!okE(x.eid)||!text.trim())continue;
+   const text=typeof x.text==='string'?x.text.slice(0,MAXTXT):'';if(!id||ids.has(id)||!okM(x.eid)||!text.trim())continue;
    ids.add(id);list.push({id,eid:x.eid,text,ts:num(x.ts)})}
   return {list:list.slice(-MAXMSG)}}
 };
@@ -3209,7 +3237,7 @@ async function resolveNames(ids){
 }
 
 /* ---------- telling the user ---------- */
-const titleOf=eid=>{const e=W.E(eid);return e?e.title:'a plan'};
+const titleOf=eid=>{if(eid==='crew')return 'the crew chat';const e=W.E(eid);return e?e.title:'a plan'};
 const chatOpen=()=>W.tab==='chats'||!!(W.topSheet()&&/chat/i.test(W.topSheet().key||''));
 async function announce(ev){
  if(!ev.length)return;
@@ -3229,7 +3257,7 @@ async function announce(ev){
    :x.t==='meetoff'?`${n} removed the meet-up for ${t}`
    :x.t==='join'?`${n} joined your plans live`
    :`${n} in ${t}: ${x.text.replace(/\s+/g,' ').slice(0,70)}${x.text.length>70?'…':''}`;
-  W.snack(msg,x.eid&&W.E(x.eid)?{l:'View',fn:()=>W.openEvent(x.eid)}:null);return;
+  W.snack(msg,x.eid==='crew'&&W.chat&&W.chat.open?{l:'Open',fn:()=>W.chat.open('crew')}:x.eid&&W.E(x.eid)?{l:'View',fn:()=>W.openEvent(x.eid)}:null);return;
  }
  const who=[...new Set(show.map(x=>x.uid))],names=who.slice(0,2).map(firstOf);
  W.snack(who.length===1?`${names[0]} has ${show.length} updates for your plans`:`${show.length} updates from ${who.length>2?`${names.join(', ')} and ${who.length-2} more`:W.list(names)}`);
@@ -3245,7 +3273,7 @@ W.listen('meet',x=>{if(!x||!okE(x.eid))return;const loc=st(),ts=Date.now();loc.m
 W.listen('reset',()=>{setTimeout(afterReset,0)});
 function onLocalMsg(x){
  try{
-  if(!x||!okE(x.eid)||L.status==='off'||L.status==='signedout')return;
+  if(!x||!okM(x.eid)||L.status==='off'||L.status==='signedout')return;
   const text=typeof x.text==='string'?x.text.slice(0,MAXTXT):'';if(!text.trim())return;
   const id=typeof x.id==='string'&&ID_RE.test(x.id)?x.id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   const loc=st();loc.pend.push({id,eid:x.eid,text,ts:num(x.ts)||Date.now()});
