@@ -1299,6 +1299,10 @@ h1 em{font:italic 400 1.1em/0 var(--fs);font-stretch:normal;text-transform:none;
 .plist{display:grid;gap:12px}
 .plan .pa{margin-left:0}
 
+/* Web build: header holds the live pill + Invite button; keep both on screen on narrow phones. */
+.top .hr{flex:none}
+@media (max-width:430px){.lv-ind>span:not(.lv-dot):not(.lv-n){display:none}.lv-ind{gap:6px;padding-inline:10px}}
+
 </style>
 </head>
 <body>
@@ -1314,7 +1318,7 @@ h1 em{font:italic 400 1.1em/0 var(--fs);font-stretch:normal;text-transform:none;
 </div>
 <div id="snack" role="status" aria-live="polite"></div>
 <p id="live" class="sr" aria-live="polite"></p>
-<script>window.WEB_CFG={};</script>
+<script>window.WEB_CFG={"firebase": {"apiKey": "AIzaSyAFA_-6TvfXNw7KqiIClp19FW6OVXzmoJU", "authDomain": "weekender-kc-ct5rd.firebaseapp.com", "projectId": "weekender-kc-ct5rd", "storageBucket": "weekender-kc-ct5rd.firebasestorage.app", "messagingSenderId": "575146741417", "appId": "1:575146741417:web:1b8c6697d36c08707363b8"}};</script>
 <script>
 /* Weekender data. Events were checked against public city, venue and ticketing calendars on Dec 11, 2026, then fact-checked against official pages the same day.
    People are SAMPLE friends for the prototype; phone numbers use the fictional 555-01xx range. */
@@ -1725,7 +1729,8 @@ function buyRender(){
  <p class="fine">Prototype checkout: no payment is made.${okU?` To buy for real today, use <a href="${esc(okU)}" target="_blank" rel="noopener">${esc(host(okU))}</a>.`:''}</p>`,
  foot:`<button class="btn pay full" data-a="b-pay" data-k="pay"${B.busy?' aria-disabled="true" aria-busy="true"':''}>${B.busy?'<span class="spin" aria-hidden="true"></span>Processing…':`Pay ${money(tot)} with ${PLAT==='android'?'Google Pay':'Apple Pay'}`}</button><p class="fine c">${B.split&&fr.length?`You cover ${money(tot)} now; your share is ${money(mine)}.`:`You pay ${money(tot)}.`}</p>`};
 }
-function openInvite(id){const cur=topSheet();if(!E(id)||(cur&&cur.key==='inv:'+id))return;INV={id,sel:new Set()};openSheet('inv:'+id,()=>{
+function webInvite(id){const e=E(id);if(!e)return;const u=location.origin+location.pathname+location.search+'#event-'+id,t=shareText(e).replace(/\nDetails: \S+$/,'')+'\nRSVP here:';(async()=>{try{if(navigator.share){await navigator.share({title:e.title,text:t,url:u});return}}catch(x){if(x&&x.name==='AbortError')return}try{await navigator.clipboard.writeText(t+' '+u);snack('Invite copied. Paste it in a text.')}catch(x){openShare(id)}})()}
+function openInvite(id){if(WEB){webInvite(id);return}const cur=topSheet();if(!E(id)||(cur&&cur.key==='inv:'+id))return;INV={id,sel:new Set()};openSheet('inv:'+id,()=>{
  const c=crewOf(INV.id),A=S.friends.filter(f=>!c[f]),n=INV.sel.size;
  return {title:'Invite friends',body:A.length?`<p class="meta">They get a notification and can answer Going, Maybe or Can't.</p><button class="linkbtn" data-a="inv-all" data-k="ia">${n===A.length?'Clear all':'Select all'}</button>${A.map(f=>`<label class="ck"><input type="checkbox" data-c="inv" value="${esc(f)}" data-k="iv-${esc(f)}"${INV.sel.has(f)?' checked':''}><span class="box">${I.check}</span>${av(f)}<span class="nm"><b>${esc(who(f).n)}</b><span class="meta">${esc(busy(f)||'Free this weekend')}</span></span></label>`).join('')}<p class="fine">Prototype: replies arrive after a few seconds and are simulated.</p>`:`<div class="empty"><h3>Everyone's invited</h3><p>All your friends already have this one.</p><button class="btn sec" data-a="addf" data-k="inv-add">${I.userPlus}Add a friend</button></div>`,
  foot:A.length?`<button class="btn pri full" data-a="inv-send" data-k="is"${n?'':' disabled'}>${n?`Send ${n} invite${n>1?'s':''}`:'Pick friends to invite'}</button>`:''}})}
@@ -1791,7 +1796,7 @@ on('car',el=>scrollCar(+el.dataset.v));
 on('rsvp',el=>setRsvp(el.dataset.id,el.dataset.v));
 on('plus',el=>{const id=el.dataset.id;S.plus[id]=Math.max(0,Math.min(4,(S.plus[id]||0)+ +el.dataset.v));if(!S.plus[id])delete S.plus[id];emit('plus',{eid:id,n:S.plus[id]||0});update()});
 on('open',el=>{const id=el.dataset.id;S.open[id]=!S.open[id];if(!S.open[id])delete S.open[id];emit('open',{eid:id,on:!!S.open[id]});update();if(S.open[id]){snack('Open invite is on. Friends of your crew can join.');simFof(id)}});
-on('share',el=>openShare(el.dataset.id));
+on('share',el=>WEB?webInvite(el.dataset.id):openShare(el.dataset.id));
 on('copy-share',el=>{const e=E(el.dataset.id);if(e)copy(shareText(e),'Invite copied')});
 on('invite',el=>openInvite(el.dataset.id));
 on('inv-all',()=>{if(!INV)return;const c=crewOf(INV.id),A=S.friends.filter(f=>!c[f]);INV.sel=INV.sel.size===A.length?new Set():new Set(A);repaintTop()});
@@ -2855,6 +2860,103 @@ W.hook('eventSections',e=>{
 
 /* For QA: build the export text or read sentences without downloading. */
 W.histApi={csv:buildCsv,entries:()=>entries().map(o=>({type:o.x.type,ts:o.x.ts,text:plain(o.d.parts),extra:o.d.extra,eid:o.d.e?o.d.e.id:null,seed:!!o.x.seed})),describe:x=>plain(safeDescribe(x).parts)};
+})();
+
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* Weekender web: stands in for the claude.ai runtime when the app runs on the open web.
+   Live sync (js/live.js) talks to window.claude.use('db'|'user'); here those are backed by Firebase:
+   anonymous sign-in for identity, Firestore for shared data, scoped to one crew by the ?g= code in the link.
+   Firestore layout: groups/<g>/{rsvps|meet|msgs|people}/<uid>. Each person writes only their own docs (see firestore.rules).
+   With no Firebase config or no valid ?g= code, window.claude stays undefined and the app runs as a demo. */
+(()=>{
+'use strict';
+const CFG=window.WEB_CFG||{};
+const G=(new URLSearchParams(location.search).get('g')||'').trim();
+if(!CFG.firebase||!CFG.firebase.apiKey||!/^[A-Za-z0-9]{16,40}$/.test(G)||!window.firebase)return;
+
+const NAME_KEY='weekender.web.name.'+G;
+let app,auth,fs,root,ready;
+function boot(){
+ if(ready)return ready;
+ ready=(async()=>{
+  app=firebase.initializeApp(CFG.firebase);
+  auth=firebase.auth();fs=firebase.firestore();
+  root=fs.collection('groups').doc(G);
+  if(!auth.currentUser){
+   await new Promise(r=>{const un=auth.onAuthStateChanged(()=>{un();r()})});
+   if(!auth.currentUser)await auth.signInAnonymously();
+  }
+  return auth.currentUser.uid;
+ })();
+ return ready;
+}
+const CODES={'permission-denied':'not_granted','resource-exhausted':'quota_exceeded','invalid-argument':'invalid_argument','unauthenticated':'not_granted'};
+const mapErr=e=>{const x=new Error((e&&e.message)||'error');x.code=CODES[e&&e.code]||(e&&e.code)||'unknown';return x};
+
+const db={
+ collection(kind){
+  const c=root.collection(kind);
+  return {onSnapshot(cb,err){return c.onSnapshot({includeMetadataChanges:true},s=>cb(s),e=>{if(err)err(mapErr(e))})}};
+ },
+ doc(path){
+  const [kind,id]=String(path).split('/');const d=root.collection(kind).doc(id);
+  return {set:b=>d.set(b).catch(e=>{throw mapErr(e)}),get:()=>d.get()};
+ }
+};
+
+/* Names: each person's people/<uid> doc. Cached and kept fresh by one listener. */
+const names={};let namesOn=false;
+function watchNames(){
+ if(namesOn)return;namesOn=true;
+ root.collection('people').onSnapshot(s=>{
+  let ch=false;
+  s.forEach(d=>{const n=d.data()&&d.data().name;if(typeof n==='string'&&names[d.id]!==n){names[d.id]=n;ch=true}});
+  if(ch&&window.W&&W.live&&W.live.status()==='live')W.update();
+ },()=>{});
+}
+const user={
+ id:async()=>{const uid=await boot();watchNames();return uid},
+ isOwner:async()=>false,
+ can:async()=>true,
+ profiles:async ids=>{
+  await boot();
+  const out={};
+  await Promise.all(ids.map(async id=>{
+   if(typeof id!=='string')return;
+   if(!names[id]){try{const d=await root.collection('people').doc(id).get();const n=d.exists&&d.data().name;if(typeof n==='string')names[id]=n}catch(e){}}
+   if(names[id])out[id]={name:names[id]};
+  }));
+  return out;
+ }
+};
+
+window.claude={use:n=>n==='db'?boot().then(()=>db).catch(()=>null):n==='user'?boot().then(()=>user).catch(()=>null):Promise.resolve(null)};
+
+/* First visit to a crew link: ask for a name so friends know who's going. */
+function savedName(){try{return localStorage.getItem(NAME_KEY)||''}catch(e){return ''}}
+async function saveName(n){
+ try{localStorage.setItem(NAME_KEY,n)}catch(e){}
+ const uid=await boot();names[uid]=n;
+ try{await root.collection('people').doc(uid).set({name:n,ts:Date.now()})}catch(e){console.warn('[web] name',e)}
+}
+function askName(){
+ const W=window.W;if(!W||!W.openSheet)return;
+ W.openSheet('wname',()=>({title:'What should friends call you?',body:`<form id="wnamef" novalidate><label class="fld"><span>Your name</span><input id="wn" name="n" maxlength="40" autocomplete="given-name" aria-describedby="wn-e" autofocus></label><p class="err" id="wn-e" hidden>Enter your name.</p><p class="meta">Your crew sees your name next to your RSVPs and messages.</p></form>`,foot:`<button class="btn pri full" type="submit" form="wnamef">Continue</button>`}),{static:true});
+}
+function hookName(){
+ const W=window.W;if(!W||!W.onSubmit)return;
+ W.onSubmit('wnamef',async fm=>{const i=fm.elements.n,v=i.value.replace(/\s+/g,' ').trim().slice(0,40);
+  i.setAttribute('aria-invalid',!v);const m=document.getElementById('wn-e');if(m)m.hidden=!!v;if(!v){i.focus();return}
+  W.closeTop&&W.closeTop();await saveName(v);W.update();W.snack&&W.snack('You’re in. Tap Going on anything you’re down for.')});
+ const n=savedName();
+ if(n){boot().then(uid=>{names[uid]=n;root.collection('people').doc(uid).set({name:n,ts:Date.now()},{merge:true}).catch(()=>{})}).catch(()=>{})}
+ else setTimeout(askName,400);
+}
+window.WEB_AFTER_START=hookName;
 })();
 
 </script>
