@@ -460,6 +460,10 @@ button.yrow{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 .ycount{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--brand);color:var(--on-brand,#0A0A0A);font-size:12px;font-weight:700}
 /* web: the invite text shown after "Open Messages" */
 .winv{margin:12px 0 0;padding:12px 14px;border-left:3px solid var(--brand);border-radius:8px;background:var(--surface2,var(--surface));color:var(--ink);font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+/* Plans: Remove button on each card */
+.plan .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.plan .ph .pt{flex:1;min-width:0}
+.plan .prm{margin:-10px -12px 0 0;color:var(--ink2)}
 
 </style>
 <style>
@@ -830,6 +834,8 @@ button.yrow{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 .chcrew svg{width:24px;height:24px}
 .chm.chm-s{cursor:default}
 .ch-solo{margin:18px 0 6px}
+/* "You" avatar: small sizes show an initial instead of a clipped word */
+.av.me.sm{font-size:0}.av.me.sm::after{content:"Y";font-size:10px}
 
 </style>
 <style>
@@ -1555,7 +1561,7 @@ function results(){
 }
 function vDiscover(){
  const head=`<header class="top"><div><h1>This <em>weekend</em></h1><button class="city" data-a="city" data-k="city" aria-label="City: ${esc(S.city)}. Change city">${esc(S.city)} ${I.chevD}</button></div><div class="hr">${runHooks('discoverHeader')}${WEB?`<button class="icon-btn wshare" data-a="wshare" data-k="wshare" aria-label="Invite friends">${I.share||I.plus}</button>`:'<claude-share></claude-share>'}</div></header>`;
- if(S.city!==CITIES[0])return head+`<div class="empty">${stubArt()}<h2>We haven't searched ${esc(S.city.split(',')[0])} yet</h2><p>Weekender looks through a city's calendars every Thursday night. This prototype only has this weekend in Kansas City.</p><button class="btn pri" data-a="setcity" data-v="${esc(CITIES[0])}" data-k="backkc">Back to Kansas City</button></div>`;
+ if(S.city!==CITIES[0])return head+`<div class="empty">${stubArt()}<h2>We haven't searched ${esc(S.city.split(',')[0])} yet</h2><p>${WEB?'Weekender only covers Kansas City for now.':'Weekender looks through a city’s calendars every Thursday night. This prototype only has this weekend in Kansas City.'}</p><button class="btn pri" data-a="setcity" data-v="${esc(CITIES[0])}" data-k="backkc">Back to Kansas City</button></div>`;
  const hosts=srcHosts(),nf=nFilt();
  return head+`<div class="ctl"><div class="srow"><label class="search">${I.search}<input id="q" data-k="q" type="search" aria-label="Search events" placeholder="Search events or types" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"></label><button class="fbtn2${nf?' on':''}" data-a="filters" data-k="filters" aria-haspopup="dialog" aria-label="Filters${nf?`, ${nf} on`:''}">${I.filter}${nf?`<span class="fc" aria-hidden="true">${nf}</span>`:''}</button></div>
  <div class="chips days" role="group" aria-label="Day">${[{k:'all',l:'All'},...DAYS.map(d=>({k:d.k,l:d.s+' '+d.n}))].map(d=>`<button class="chip" data-a="day" data-v="${d.k}" data-k="day-${d.k}" aria-pressed="${S.day===d.k}">${PLAT==='android'&&S.day===d.k?I.check:''}${d.l}</button>`).join('')}</div></div>
@@ -1577,7 +1583,8 @@ function planCard(e){
  else if(e.free)tk='<span class="pill">Free entry</span>';
  else if(e.door)tk=`<span class="pill">${esc(priceTxt(e))} at the door</span>`;
  else if(u)tk=`<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">Tickets on ${esc(host(u))} ${I.ext}</a>`;
- return `<article class="plan"><div><a class="pt" href="#event-${e.id}" data-k="pl-${e.id}">${esc(e.title)}</a><p class="meta">${esc(tm(e))} · ${esc(short(e.venue))} ${liveTag(e)}</p><p class="meta">${esc(crewLine(e.id))}</p><div class="mt meta">${I.pin}${mt&&mt.spot?`<span>Meet at <b>${esc(mt.spot)}</b>${mt.time?' · '+fmtTime(mt.time):''}</span>`:`<button class="linkbtn" data-a="meet" data-id="${e.id}" data-k="pm-${e.id}">Set a meet-up spot</button>`}</div><div class="pa">${tk}${runHooks('planActions',e)}</div>${runHooks('planCardExtras',e)}</div></article>`;
+ const rm=(my==='going'||my==='maybe')&&!q?`<button class="icon-btn prm" data-a="pl-rm" data-id="${e.id}" data-k="prm-${e.id}" aria-label="Remove ${esc(e.title)} from your plans">${I.close}</button>`:'';
+ return `<article class="plan"><div><div class="ph"><a class="pt" href="#event-${e.id}" data-k="pl-${e.id}">${esc(e.title)}</a>${rm}</div><p class="meta">${esc(tm(e))} · ${esc(short(e.venue))} ${liveTag(e)}</p><p class="meta">${esc(crewLine(e.id))}</p><div class="mt meta">${I.pin}${mt&&mt.spot?`<span>Meet at <b>${esc(mt.spot)}</b>${mt.time?' · '+fmtTime(mt.time):''}</span>`:`<button class="linkbtn" data-a="meet" data-id="${e.id}" data-k="pm-${e.id}">Set a meet-up spot</button>`}</div><div class="pa">${tk}${runHooks('planActions',e)}</div>${runHooks('planCardExtras',e)}</div></article>`;
 }
 function vPlans(){
  const all=myPlans(),mine=all.filter(e=>status(e)!=='past'),ended=all.length-mine.length;
@@ -1602,7 +1609,7 @@ function vFriends(){
  ${pend.length?`<h2 class="dayh">Invites sent <span>${pend.length}</span></h2>${pend.map(a=>frow(a.id,`<span class="st invited">${I.clock}Pending</span>`,a.h,false)).join('')}`:''}
  <h2 class="dayh">Your friends <span>${fl.length}</span></h2>
  ${fl.length?fl.map(f=>frow(f,'',busy(f)||'No plans yet this weekend')).join(''):`<div class="empty"><h3>No friends yet</h3><p>Add people so they can RSVP to plans with you.</p><button class="btn pri" data-a="addf" data-k="addf2">${I.userPlus}Add a friend</button></div>`}
- ${runHooks('friendsNote')||'<p class="fine">Sample friends for this prototype. Their RSVPs and replies are simulated.</p>'}</div>`;
+ ${runHooks('friendsNote')||(WEB?(crewLink()?'<p class="fine">Everyone here joined through your crew link.</p>':'<p class="fine">Sample friends for this demo. Their RSVPs and replies are simulated.</p>'):'<p class="fine">Sample friends for this prototype. Their RSVPs and replies are simulated.</p>')}</div>`;
 }
 function crewLine(id){const c=crewOf(id),my=S.rsvp[id],pl=S.plus[id]||0,go=Object.keys(c).filter(f=>c[f]==='going').map(first),mb=Object.keys(c).filter(f=>c[f]==='maybe').length,inv=Object.keys(c).filter(f=>c[f]==='invited').length;
  const names=(my==='going'?['You']:[]).concat(go);let s=names.length?(names.length>3?`${names.slice(0,2).join(', ')} and ${names.length-2} more`:list(names))+' going':'';
@@ -1621,7 +1628,7 @@ function vYou(){
  <div class="ylist">${row('#friends',I.users,'Friends',`${S.friends.length} friends${S.requests.length?` · ${S.requests.length} request${S.requests.length>1?'s':''}`:''}`,'y-fr')}${VIEWS.history?row('#history',I.history,'History','Past outings and what you did in the app','y-hi'):''}${xr}${brow('settings','',I.sliders,'Settings','Preview as iOS or Android, clock, reset','y-set',0)}</div>
  ${runHooks('youSections')}</div>`;
 }
-function openSettings(){openSheet('settings',()=>({title:'Settings',body:`<h3 class="lbl">Preview as</h3><div class="seg" role="group" aria-label="Platform">${[['auto','Auto'],['ios','iOS'],['android','Android']].map(([k,l])=>`<button data-a="plat" data-v="${k}" data-k="pf-${k}" aria-pressed="${S.platform===k}">${l}</button>`).join('')}</div><p class="meta sm-gap">Auto matches this device. Tabs, sheets, controls and the pay button follow Apple's guidelines on iOS and Material 3 on Android.</p>
+function openSettings(){openSheet('settings',()=>WEB?{title:'Settings',body:`<h3 class="lbl">About Weekender</h3><p class="meta">Events come from public city, venue and ticketing listings${window.WDATA&&WDATA.CHECKED?`, checked ${esc(WDATA.CHECKED)}`:''}. Weekender doesn’t sell tickets or move money.</p><p class="meta">${crewLink()?'Your RSVPs, meet-up spots, chats and name are shared with everyone who has your crew link. Anything else stays on this device.':'This is the demo. Friends and their replies are samples, and nothing is shared.'}</p>`,foot:crewLink()?'':`<button class="btn sec full" data-a="reset" data-k="rs">${I.trash}${RESET?'Tap again to reset the demo':'Reset the demo'}</button>`}:({title:'Settings',body:`<h3 class="lbl">Preview as</h3><div class="seg" role="group" aria-label="Platform">${[['auto','Auto'],['ios','iOS'],['android','Android']].map(([k,l])=>`<button data-a="plat" data-v="${k}" data-k="pf-${k}" aria-pressed="${S.platform===k}">${l}</button>`).join('')}</div><p class="meta sm-gap">Auto matches this device. Tabs, sheets, controls and the pay button follow Apple's guidelines on iOS and Material 3 on Android.</p>
  <h3 class="lbl">Clock</h3><div class="seg" role="group" aria-label="Clock">${[['live','Live'],...Object.entries(CLOCKS).map(([k,v])=>[k,v[1]])].map(([k,l])=>`<button data-a="clock" data-v="${k}" data-k="ck-${k}" aria-pressed="${S.clock===k}">${l}</button>`).join('')}</div><p class="meta sm-gap">${CLOCKS[S.clock]?`Pretending it's ${CLOCKS[S.clock][2]}. `:''}Events that end drop out of Discover and move to History. Jump the clock to replay the weekend.</p>
  <h3 class="lbl">About this prototype</h3><p class="meta">Events come from public city, venue and ticketing calendars, checked Dec 11, 2026. Friends, their replies, texts and payments are simulated, and no money moves.</p>`,
  foot:`<button class="btn sec full" data-a="reset" data-k="rs">${I.trash}${RESET?'Tap again to erase plans, tickets, chats and friends':'Reset prototype data'}</button>`}))}
@@ -1764,11 +1771,12 @@ let CXL=null;
 function openTicket(tid){CXL=null;openSheet('ticket:'+tid,()=>{
  const t=S.tickets.find(x=>x.id===tid);if(!t)return {title:'Ticket',body:'<p class="meta">These tickets were cancelled.</p>'};const e=E(t.eid);if(!e)return null;
  const unpaid=t.split?t.people.filter(f=>!t.paid[f]):[];
- return {title:'Your tickets',body:`<div class="tkbig" style="--c:${catColor(e)}">${qr(t.id,'qrbig')}<b>${t.qty} × ${esc(t.tier)}</b><span>${esc(e.title)}</span><span class="meta">${D(e.date).l} · ${esc(tm(e))} · ${esc(short(e.venue))}</span></div>
+ const tu=okUrl(e.ticket_url)||okUrl(e.source_url);
+ return {title:'Your tickets',body:`<div class="tkbig" style="--c:${catColor(e)}">${WEB?'':qr(t.id,'qrbig')}<b>${t.qty} × ${esc(t.tier)}</b><span>${esc(e.title)}</span><span class="meta">${D(e.date).l} · ${esc(tm(e))} · ${esc(short(e.venue))}</span></div>
  <div class="sum"><div><span>Total paid</span><span>${money(t.total)}</span></div>${t.split?`<div><span>Still owed to you</span><span>${money(unpaid.length*t.per)}</span></div>`:''}</div>${owedList(t)}
  ${runHooks('ticketActions',t)}
- <p class="fine">Prototype ticket. The code is a placeholder and won't scan.</p>`,
- foot:status(e)==='past'?'':`<button class="btn sec full" data-a="cancel-t" data-t="${t.id}" data-k="cxl">${CXL===tid?'Tap again to cancel these tickets':'Cancel tickets'}</button>`};
+ ${WEB?`<p class="fine">Your real tickets are in the seller’s app or email${tu?` from ${esc(host(tu))}`:''}. This tracks who’s going and who has paid you back.</p>`:'<p class="fine">Prototype ticket. The code is a placeholder and won\'t scan.</p>'}`,
+ foot:status(e)==='past'?'':`<button class="btn sec full" data-a="cancel-t" data-t="${t.id}" data-k="cxl">${CXL===tid?(WEB?'Tap again to remove these tickets':'Tap again to cancel these tickets'):(WEB?'Remove from Tickets':'Cancel tickets')}</button>`};
 })}
 
 /* ---------- core actions ---------- */
@@ -1834,6 +1842,8 @@ on('addf',openAddFriend);
 on('acc',el=>{const f=el.dataset.f;S.requests=S.requests.filter(x=>x!==f);if(!S.friends.includes(f))S.friends.push(f);emit('friend',{fid:f,kind:'accepted'});update();snack(`You and ${first(f)} are friends now`)});
 on('dec',el=>{const f=el.dataset.f;S.requests=S.requests.filter(x=>x!==f);emit('friend',{fid:f,kind:'declined'});update();snack('Request declined')});
 on('plat',el=>{S.platform=el.dataset.v;applyPlat();update()});
+on('pl-rm',el=>{const id=el.dataset.id,e=E(id),prev=S.rsvp[id],pl=S.plus[id];if(!e||!prev)return;if(el.closest('[role=dialog]'))closeAll();delete S.rsvp[id];delete S.plus[id];emit('rsvp',{eid:id,who:'me',status:null,prev});update();
+ snack(`Removed ${e.title.length>34?e.title.slice(0,32)+'…':e.title}`,{l:'Undo',fn:()=>{S.rsvp[id]=prev;if(pl)S.plus[id]=pl;emit('rsvp',{eid:id,who:'me',status:prev,prev:null});update()}})});
 on('clock',el=>{S.clock=el.dataset.v;update();snack(CLOCKS[S.clock]?`Clock set to ${CLOCKS[S.clock][2]}`:'Using the live clock')});
 on('reset',()=>{if(!RESET){RESET=true;update();return}try{localStorage.removeItem(KEY)}catch(e){}GEN++;S=seed();RESET=false;BUY=INV=null;closeAll();applyPlat();emit('reset',{});update();snack('Prototype reset')});
 on('snack',()=>{const a=SNACK;$('#snack').classList.remove('on');SNACK=null;a&&a.fn()});
@@ -1878,11 +1888,15 @@ window.addEventListener('hashchange',route);
 /* ---------- public API ---------- */
 function blank(){GEN++;BUY=INV=null;RESET=false;Object.assign(S,{friends:[],requests:[],added:[],crew:{},rsvp:{},meet:{},tickets:[],pend:[],plus:{},open:{},log:[]});const CH=window.W&&window.W.chat;if(CH&&typeof CH.clear==='function'){try{CH.clear()}catch(e){console.error('[W blank chat]',e)}}else S.chat={v:1,seq:0,th:{}};save();update()}
 let started=false;
+function purgeFakes(){const P=window.WDATA&&WDATA.PEOPLE||{},fake=new Set(Object.keys(P).concat((S.added||[]).map(a=>a&&a.id)));if(!fake.size)return;
+ S.added=[];S.pend=[];S.friends=(S.friends||[]).filter(f=>!fake.has(f));S.requests=(S.requests||[]).filter(f=>!fake.has(f));
+ for(const id in S.crew){const c=S.crew[id];for(const f in c)if(fake.has(f))delete c[f]}}
 function start(){
  if(started)return;started=true;
  applyPlat();
  const h0=location.hash.slice(1),evId=h0.startsWith('event-')&&E(h0.slice(6))?h0.slice(6):null;tab=pickTab(h0);renderTab();
  if(evId)openEvent(evId);else if(h0&&tab!==h0){try{history.replaceState(null,'','#'+tab)}catch(e){}}
+ if(WEB&&crewLink())purgeFakes();
  S.pend.forEach(p=>sim(p[0],p[1]));
  emit('start',{});save();
 }
@@ -2084,7 +2098,7 @@ function desc(e){
  L.push(q?`Tickets: ${q} in your Weekender wallet`:`Price: ${W.priceTxt(e)}`);
  if(e.blurb)L.push('',e.blurb);
  const src=W.okUrl(e.source_url);if(src)L.push('',`Listing: ${src}`);
- L.push('','Planned with Weekender (prototype).');
+ L.push('',window.WEB_CFG?'Planned with Weekender.':'Planned with Weekender (prototype).');
  return L.join('\n');
 }
 function toItem(e){
@@ -2376,12 +2390,14 @@ function msgsHtml(eid){
 const meetChip=(eid,mt,P)=>mt&&mt.spot?`<button type="button" class="chip" data-a="chat-quick" data-id="${eid}" data-kind="meet" data-k="${P}cqm">${I.pin}Share meet-up spot</button>`
  :`<button type="button" class="chip" data-a="meet" data-id="${eid}" data-k="${P}cqm">${I.pin}Set meet-up spot</button>`;
 /* Shared by the thread sheet (mobile and tablet) and the thread pane (two-pane Chats from 1024px). */
+/* Quick replies you've already sent in this chat drop out; the next unused ones take their place. */
+function freshQs(eid,pool,n){const t=peek(eid),used=new Set(t?t.m.filter(m=>m.f==='me'&&!m.s).map(m=>String(m.t).trim().toLowerCase()):[]);return pool.filter(q=>!used.has(q.trim().toLowerCase())).slice(0,n)}
 function composer(eid,pane){const P=pane?'p':'',dr=DRAFT[eid]||'';
  return `<form id="chat${pane?'p':'f'}-${eid}" class="chcomp" data-id="${eid}" autocomplete="off" novalidate><input class="chcin" name="t" type="text" data-keep data-k="${P}cin" maxlength="${MAXLEN}" placeholder="Message the crew" aria-label="Message the crew" enterkeyhint="send" autocomplete="off" value="${esc(dr)}"><button class="chsend" type="submit" data-k="${P}csend" aria-label="Send message"${dr.trim()?'':' disabled'}>${W.platform==='android'?I.send:UP}</button></form>`}
 function crewParts(pane){const P=pane?'p':'',mem=crewMem(),names=mem.map(nm1),shown=names.slice(0,3).join(', ')+(names.length>3?` +${names.length-3}`:'');
  const title=`<span class="chtt">Your crew</span><span class="chm chm-s"><span class="avs" aria-hidden="true">${mem.slice(0,3).map(f=>avOf(f,'sm')).join('')}</span><span class="chmn">${esc(shown)}</span><span class="sr">. In this chat: ${esc(W.list(names))}</span></span>`;
  const body=`<p class="chnote">${I.users}<span>Everyone with your crew link is in this chat. Plan chats stay with the people in that plan.</span></p><ol class="chmsgs" aria-label="Messages">${msgsHtml(CREW)}</ol>`;
- const qs=['What’s the move tonight?','Who’s free Saturday?','I’m in'];
+ const qs=freshQs(CREW,['What’s the move tonight?','Who’s free Saturday?','I’m in','Anyone want to grab food?','Who’s up for something Sunday?','Count me out this time','Send me the plan'],3);
  const foot=`<div class="chqrs" role="group" aria-label="Quick replies">${qs.map((q,i)=>`<button type="button" class="chip" data-a="chat-quick" data-id="${CREW}" data-v="${esc(q)}" data-k="${P}cq${i}">${esc(q)}</button>`).join('')}<button type="button" class="chip" data-a="addf" data-k="${P}cqi" aria-haspopup="dialog">${I.userPlus}Invite friends</button></div>`+composer(CREW,pane);
  return {title,body,foot}}
 function threadParts(eid,pane){
@@ -2390,8 +2406,8 @@ function threadParts(eid,pane){
  const shown=names.slice(0,3).join(', ')+(names.length>3?` +${names.length-3}`:'');
  const title=`<span class="chtt">${esc(e.title)}</span><button type="button" class="chm" data-a="chat-crew" data-id="${eid}" data-k="${P}chm"><span class="avs" aria-hidden="true">${mem.slice(0,3).map(f=>avOf(f,'sm')).join('')}</span><span class="chmn">${esc(shown)}</span><span class="sr">. In this chat: ${esc(W.list(names))}. Show ${past?'who went':"who's coming"}</span>${I.chevR}</button>`;
  const info=`<a class="chinfo" href="#event-${eid}" data-k="${P}chinfo">${W.art(e,'xs')}<span class="nm"><b>${esc(d.l)} · ${esc(W.tm(e))}</b><span class="meta">${esc(vshort(e.venue))}</span><span class="meta">${mt&&mt.spot?`Meet at ${esc(mt.spot)}${mt.time?' · '+esc(W.fmtTime(mt.time)):''}`:'No meet-up spot yet'}</span></span>${W.liveTag(e)}</a>`;
- const body=`${info}<p class="chnote">${I.users}<span>Only this plan's crew is in this chat. Prototype: replies from sample friends are simulated.</span></p><ol class="chmsgs" aria-label="Messages">${msgsHtml(eid)}</ol>`;
- const qs=past?['Thanks for organizing!','That was fun','Who has photos?']:['On my way','Running 10 min late',"I'm here",'Where are you?'];
+ const body=`${info}<p class="chnote">${I.users}<span>${WEB&&W.crewLink()?'Only people in your crew who join this plan are in this chat.':'Only this plan’s crew is in this chat. Prototype: replies from sample friends are simulated.'}</span></p><ol class="chmsgs" aria-label="Messages">${msgsHtml(eid)}</ol>`;
+ const qs=freshQs(eid,past?['Thanks for organizing!','That was fun','Who has photos?','Same time next weekend?','Thanks, everyone']:['On my way','Running 10 min late',"I'm here",'Where are you?','Who’s driving?','Want to grab food first?','Leaving in 15','Save me a spot'],past?3:4);
  const dr=DRAFT[eid]||'';
  const foot=`<div class="chqrs" role="group" aria-label="Quick replies">${qs.map((q,i)=>`<button type="button" class="chip" data-a="chat-quick" data-id="${eid}" data-v="${esc(q)}" data-k="${P}cq${i}">${esc(q)}</button>`).join('')}${past?'':meetChip(eid,mt,P)}</div>`
  +`<form id="chat${pane?'p':'f'}-${eid}" class="chcomp" data-id="${eid}" autocomplete="off" novalidate><input class="chcin" name="t" type="text" data-keep data-k="${P}cin" maxlength="${MAXLEN}" placeholder="Message the crew" aria-label="Message the crew" enterkeyhint="send" autocomplete="off" value="${esc(dr)}"><button class="chsend" type="submit" data-k="${P}csend" aria-label="Send message"${dr.trim()?'':' disabled'}>${W.platform==='android'?I.send:UP}</button></form>`;
@@ -2452,7 +2468,7 @@ function row(o,sel){
  const label=[e.title,s==='live'?'Happening now':s==='past'?'Ended':'',u?`${u} unread`:'',pv,m?agoLong(m.ts):''].filter(Boolean).map(x=>/[.!?…]$/.test(x)?x:x+'.').join(' ');
  return `<li><button type="button" class="chr${u?' un':''}${sel===id?' on':''}" data-a="chat-open" data-id="${id}" data-k="chr-${id}"${sel!==undefined?` aria-current="${sel===id}"`:''}>${W.art(e,'xs')}<span class="chb"><span class="chl1"><span class="cht">${esc(e.title)}</span>${m?`<span class="chtm">${esc(ago(m.ts))}</span>`:''}</span><span class="chl2"><span class="chp${ty.length?' typ':''}">${esc(pv)}</span>${u?`<span class="chub" aria-hidden="true">${u>9?'9+':u}</span><span class="sr">, ${u} unread</span>`:''}</span><span class="chl3">${esc(`${W.D(e.date).s} · ${W.tm(e)} · ${g} going`)}${W.liveTag(e)}</span></span></button></li>`;
 }
-const NOTE0='<p class="fine">Prototype: chats and replies are simulated. Each chat only includes the people invited to that plan.</p>';
+const NOTE0=WEB?'<p class="fine">Demo: chats and replies are simulated. Each chat only includes the people invited to that plan.</p>':'<p class="fine">Prototype: chats and replies are simulated. Each chat only includes the people invited to that plan.</p>';
 const noteTxt=()=>WEB&&W.crewLink()?'<p class="fine">Your crew chat includes everyone with your link. Plan chats are just for the people in that plan.</p>':NOTE0;
 function vChats(){
  bindDoc();
@@ -2491,8 +2507,8 @@ function crewRender(eid){return ()=>{
  ${sec(past?'Went':'Going',by('going'),my==='going')}${sec('Maybe',by('maybe'),my==='maybe')}${sec('Invited',by('invited'),false)}
  ${no.length?`<p class="meta chno">Can't make it: ${esc(W.list(no.map(f=>W.who(f).n)))}</p>`:''}
  <div class="chcra"><button type="button" class="btn sec full" data-a="chat-post" data-id="${eid}" data-k="cr-post">${I.users}Post attendee list to the chat</button><button type="button" class="btn sec full" data-a="chat-copy" data-id="${eid}" data-k="cr-copy">${I.copy}Copy contact list</button></div>
- <p class="fine">Text and Call open your phone's own apps and only work on a phone. Numbers are samples for this prototype.</p>`;
- return {title:past?'Who went':"Who's coming",back:'close',body,foot:`<button type="button" class="btn pri full" data-a="chat-text" data-id="${eid}" data-k="cr-text">${I.chat}Text everyone</button>`};
+ ${WEB&&W.crewLink()?'<p class="fine">Weekender doesn’t collect phone numbers. Reach people in the plan chat or the crew chat.</p>':'<p class="fine">Text and Call open your phone’s own apps and only work on a phone. Numbers are samples for this prototype.</p>'}`;
+ return {title:past?'Who went':"Who's coming",back:'close',body,foot:WEB&&W.crewLink()?(past?'':`<button type="button" class="btn pri full" data-a="invite" data-id="${eid}" data-k="cr-inv">${I.userPlus}Invite friends to this plan</button>${(my==='going'||my==='maybe')&&!W.tix(eid).length?`<button type="button" class="btn sec full" data-a="pl-rm" data-id="${eid}" data-k="cr-rm">Remove from my plans</button>`:''}`):`<button type="button" class="btn pri full" data-a="chat-text" data-id="${eid}" data-k="cr-text">${I.chat}Text everyone</button>`};
 }}
 function openCrew(eid){if(!W.E(eid))return;const t=W.topSheet();if(t&&t.key==='crew:'+eid)return;const sh=W.openSheet('crew:'+eid,crewRender(eid));sh.onClose=refreshUnder}
 function rosterText(eid){const e=W.E(eid),c=W.crewOf(eid),my=W.S.rsvp[eid],pl=W.S.plus[eid]||0,mt=W.S.meet[eid];
@@ -2812,7 +2828,7 @@ function vOutings(h,O){
  let out;
  if(!O.length){
   const after=W.S.clock==='after',up=W.myPlans().filter(e=>W.status(e)!=='past').length;
-  out=`<div class="empty hx-empty">${W.stubArt()}<h2>${after?'No outings this weekend':'Your outings land here'}</h2><p>${after?"Nothing you said you're going to happened this weekend. RSVP Going next time and it shows up here once it ends.":`When an event you're going to ends, it moves here with who went, what you spent and how it was.${up?` You have ${plural(up,'plan')} coming up.`:''}`}</p>${after?'':`<button class="btn pri" data-a="hist-clock" data-v="after" data-k="hx-after">${I.history}See it after the weekend</button><p class="fine">Prototype: jumps the clock to Monday so you can preview this page.</p>`}</div>`;
+  out=`<div class="empty hx-empty">${W.stubArt()}<h2>${after?'No outings this weekend':'Your outings land here'}</h2><p>${after?"Nothing you said you're going to happened this weekend. RSVP Going next time and it shows up here once it ends.":`When an event you're going to ends, it moves here with who went, what you spent and how it was.${up?` You have ${plural(up,'plan')} coming up.`:''}`}</p>${after||window.WEB_CFG?'':`<button class="btn pri" data-a="hist-clock" data-v="after" data-k="hx-after">${I.history}See it after the weekend</button><p class="fine">Prototype: jumps the clock to Monday so you can preview this page.</p>`}</div>`;
  }else{
   const s=stats(O);
   out=`<dl class="hx-stats" aria-label="Your weekend in numbers">${[['Outings',s.n],['Friends',s.friends],['Spent on tickets',W.money(s.spent)],['Owed to you',W.money(s.owed)]].map(([l,v])=>`<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`
@@ -2834,7 +2850,7 @@ function vActivity(h,A){
  }
  const n=A.length,seeds=A.some(o=>o.x.seed);
  const tools=`<div class="hx-tools"><button class="btn sec sm" data-a="hist-export" data-k="hx-exp">${I.down}Export activity (.csv)</button><button class="btn sec sm${CLR?' hx-warn':''}" data-a="hist-clear" data-k="hx-clr">${I.trash}${CLR?`Tap again to clear ${plural(n,'item')}`:'Clear activity'}</button></div>`;
- return `<div class="hx-act">${chips}${feed}${tools}<p class="fine">Activity stays on this device and keeps the latest 400 items. Friends' replies are simulated.${seeds?' The earliest entries are sample history that came with the prototype.':''}</p></div>`;
+ return `<div class="hx-act">${chips}${feed}${tools}<p class="fine">Activity stays on this device and keeps the latest 400 items.${window.WEB_CFG&&new URLSearchParams(location.search).get('g')?'':` Friends' replies are simulated.${seeds?' The earliest entries are sample history that came with the prototype.':''}`}</p></div>`;
 }
 
 /* ---------- view ---------- */
