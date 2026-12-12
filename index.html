@@ -1897,7 +1897,7 @@ onChange('tier',t=>{if(!BUY)return;BUY.tier=+t.value;repaintTop()});
 onChange('inv',t=>{if(!INV)return;t.checked?INV.sel.add(t.value):INV.sel.delete(t.value);repaintTop()});
 const okPhone=v=>{if(/[a-z@]/i.test(v))return false;const d=v.replace(/\D/g,'');return d.length===10||(d.length===11&&d[0]==='1')};
 let WINV=null;
-function openWebAdd(){WINV=null;const link=crewLink();openSheet('addf',()=>link&&WINV?{title:'Invite ready',body:`<p>Messages should open with this text to ${esc(fmtPhone(WINV.d))}. If it didn’t, copy it and paste it into a text to them.</p><blockquote class="winv">${esc(WINV.body)}</blockquote>`,foot:`<div class="pair"><button class="btn sec" data-a="close" data-k="winv-done">Done</button><button class="btn pri" data-a="winv-copy" data-k="winv-copy">Copy invite</button></div>`}:link?{title:'Text a friend the link',body:`<form id="waddf" novalidate><label class="fld"><span>Their phone number</span><input id="wph" name="p" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="(816) 555-0142" aria-describedby="wph-e" autofocus></label><p class="err" id="wph-e" hidden>Enter a 10-digit phone number.</p><p class="meta">Opens Messages with your crew link filled in. You press Send. They show up here once they open it and add their name.</p></form>`,foot:`<button class="btn pri full" type="submit" form="waddf">Open Messages</button>`}:{title:'Add a friend',body:`<p>This is the demo, so there’s no crew to add people to yet.</p><p class="meta">Open your crew link, the one with your group code at the end, and add friends from there.</p>`,foot:`<button class="btn sec full" data-a="close">Got it</button>`},{static:true})}
+function openWebAdd(){WINV=null;const link=crewLink();openSheet('addf',()=>link&&WINV?{title:'Invite ready',body:`<p>Messages should open with this text to ${esc(fmtPhone(WINV.d))}. If it didn’t, copy it and paste it into a text to them.</p><blockquote class="winv">${esc(WINV.body)}</blockquote>`,foot:`<div class="pair"><button class="btn sec" data-a="close" data-k="winv-done">Done</button><button class="btn pri" data-a="winv-copy" data-k="winv-copy">Copy invite</button></div>`}:link?{title:'Text a friend the link',body:`<form id="waddf" novalidate><label class="fld"><span>Their phone number</span><input id="wph" name="p" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="(816) 555-0142" aria-describedby="wph-e" autofocus></label><p class="err" id="wph-e" hidden>Enter a 10-digit phone number.</p><p class="meta">Opens Messages with your crew link filled in. You press Send. They show up here once they open it and sign in.</p></form>`,foot:`<button class="btn pri full" type="submit" form="waddf">Open Messages</button>`}:{title:'Add a friend',body:`<p>This is the demo, so there’s no crew to add people to yet.</p><p class="meta">Open your crew link, the one with your group code at the end, and add friends from there.</p>`,foot:`<button class="btn sec full" data-a="close">Got it</button>`},{static:true})}
 const bad=(i,v)=>{i.setAttribute('aria-invalid',v);const m=$('#'+i.getAttribute('aria-describedby'));if(m)m.hidden=!v};
 onSubmit('meetf',fm=>{const sp=fm.elements.spot,val=sp.value.trim();bad(sp,!val);if(!val){sp.focus();return}const id=fm.dataset.id;S.meet[id]={spot:val,time:fm.elements.time.value};emit('meet',{eid:id,spot:val,time:S.meet[id].time});closeTop();update();snack('Meet-up shared with your crew')});
 onSubmit('waddf',fm=>{const i=fm.elements.p,v=i.value.trim();if(!okPhone(v)){bad(i,true);i.focus();return}bad(i,false);const d=v.replace(/\D/g,'').slice(-10),link=crewLink(),body='Weekend plans in KC. Tap Going on whatever you’re down for: '+link,apple=/Mac|iPhone|iPad|iPod/.test(navigator.platform)||(navigator.userAgent.includes('Mac')&&navigator.maxTouchPoints>1),url='sms:+1'+d+(apple?'&':'?')+'body='+encodeURIComponent(body);WINV={d,body};repaintTop();const A=document.createElement('a');A.href=url;A.hidden=true;document.body.append(A);A.click();A.remove()});
@@ -2972,8 +2972,10 @@ W.histApi={csv:buildCsv,entries:()=>entries().map(o=>({type:o.x.type,ts:o.x.ts,t
 <script>
 /* Weekender web: stands in for the claude.ai runtime when the app runs on the open web.
    Live sync (js/live.js) talks to window.claude.use('db'|'user'); here those are backed by Firebase:
-   anonymous sign-in for identity, Firestore for shared data, scoped to one crew by the ?g= code in the link.
-   Firestore layout: groups/<g>/{rsvps|meet|msgs|people}/<uid>. Each person writes only their own docs (see firestore.rules).
+   a real account for identity (Google, or email and password), Firestore for shared data, scoped to one crew by the ?g= code in the link.
+   Firestore layout: groups/<g>/{rsvps|meet|msgs|people|spots|tips}/<uid>. Each person writes only their own docs (see firestore.rules).
+   Opening a crew link without an account shows a sign-in screen; live sync waits until someone signs in.
+   People who joined before accounts existed have an anonymous user: signing in links it, so their uid and plans carry over.
    With no Firebase config or no valid ?g= code, window.claude stays undefined and the app runs as a demo. */
 (()=>{
 'use strict';
@@ -2982,19 +2984,22 @@ const G=(new URLSearchParams(location.search).get('g')||'').trim();
 if(!CFG.firebase||!CFG.firebase.apiKey||!/^[A-Za-z0-9]{16,40}$/.test(G)||!window.firebase)return;
 
 const NAME_KEY='weekender.web.name.'+G;
-let app,auth,fs,root,ready;
+const KINDS=['rsvps','meet','msgs','people','spots','tips'];
+const app=firebase.initializeApp(CFG.firebase);
+const authOf=a=>{const x=a.auth();if(CFG.authEmu&&!x.emulatorConfig)x.useEmulator(CFG.authEmu);return x};   // authEmu: local tests only
+const auth=authOf(app),fs=firebase.firestore(),root=fs.collection('groups').doc(G);
+const real=u=>!!u&&!u.isAnonymous;
+
+/* Hide the app until we know whether this device is signed in, so the sign-in screen doesn't flash over it. */
+document.documentElement.classList.add('gate-wait');
+setTimeout(()=>document.documentElement.classList.remove('gate-wait'),4000);
+let first;
+const firstUser=()=>first||(first=new Promise(r=>{const un=auth.onAuthStateChanged(u=>{un();r(u)})}));
+let signedIn;const gotIn=new Promise(r=>{signedIn=r});
+let ready;
 function boot(){
  if(ready)return ready;
- ready=(async()=>{
-  app=firebase.initializeApp(CFG.firebase);
-  auth=firebase.auth();fs=firebase.firestore();
-  root=fs.collection('groups').doc(G);
-  if(!auth.currentUser){
-   await new Promise(r=>{const un=auth.onAuthStateChanged(()=>{un();r()})});
-   if(!auth.currentUser)await auth.signInAnonymously();
-  }
-  return auth.currentUser.uid;
- })();
+ ready=(async()=>{const u=await firstUser();if(real(u))return u.uid;return (await gotIn).uid})();
  return ready;
 }
 const CODES={'permission-denied':'not_granted','resource-exhausted':'quota_exceeded','invalid-argument':'invalid_argument','unauthenticated':'not_granted'};
@@ -3022,7 +3027,7 @@ function watchNames(){
  if(namesOn)return;namesOn=true;
  root.collection('people').onSnapshot(s=>{
   let ch=false;
-  s.forEach(d=>{if(d.metadata&&d.metadata.hasPendingWrites)return;const x=d.data()||{},n=x.name;if(typeof n==='string'&&names[d.id]!==n){names[d.id]=n;ch=true}const p=cleanProf(x);if(!sameProf(profs[d.id],p)){profs[d.id]=p;ch=true;if(auth&&auth.currentUser&&d.id===auth.currentUser.uid&&window.W&&W.setMePic)W.setMePic(p.photo||'')}});
+  s.forEach(d=>{if(d.metadata&&d.metadata.hasPendingWrites)return;const x=d.data()||{},n=x.name;if(typeof n==='string'&&names[d.id]!==n){names[d.id]=n;ch=true}const p=cleanProf(x);if(!sameProf(profs[d.id],p)){profs[d.id]=p;ch=true;if(auth.currentUser&&d.id===auth.currentUser.uid&&window.W&&W.setMePic)W.setMePic(p.photo||'')}});
   if(ch&&window.W&&W.live&&W.live.status()==='live')W.update();
  },()=>{});
 }
@@ -3042,7 +3047,7 @@ const user={
  }
 };
 
-/* Direct access for web-only features (spots and tips, see web/spots.js). */
+/* Direct access for web-only features (spots and tips in web/spots.js, profile in web/profile.js). */
 window.WEB_FS={ready:()=>boot().then(uid=>({root,uid})),name:id=>names[id]||'',watchNames,prof:id=>profs[id]||{},
  myName:()=>savedName(),
  /* Saves my name and profile details to people/<uid>, merged so other fields stay. */
@@ -3050,16 +3055,26 @@ window.WEB_FS={ready:()=>boot().then(uid=>({root,uid})),name:id=>names[id]||'',w
   if(typeof p.name==='string'&&p.name){d.name=p.name;names[uid]=p.name;try{localStorage.setItem(NAME_KEY,p.name)}catch(e){}}
   d.photo=p.photo||'';d.about=p.about||'';d.ig=p.ig||'';
   await root.collection('people').doc(uid).set(d,{merge:true});profs[uid]=cleanProf(d);return uid},
- mine:async()=>{const uid=await boot();if(profs[uid]&&Object.keys(profs[uid]).length)return profs[uid];try{const d=await root.collection('people').doc(uid).get({source:'server'});profs[uid]=cleanProf(d.exists?d.data():{})}catch(e){profs[uid]={}}return profs[uid]}};
+ mine:async()=>{const uid=await boot();if(profs[uid]&&Object.keys(profs[uid]).length)return profs[uid];try{const d=await root.collection('people').doc(uid).get({source:'server'});profs[uid]=cleanProf(d.exists?d.data():{})}catch(e){profs[uid]={}}return profs[uid]},
+ /* The signed-in account, for the profile sheet. */
+ account(){const u=auth.currentUser;if(!real(u))return null;const p=(u.providerData||[]).map(x=>x&&x.providerId);
+  return {email:u.email||'',via:p.includes('google.com')?'Google':'email'}},
+ async signOut(){try{localStorage.removeItem(NAME_KEY)}catch(e){}await auth.signOut();location.reload()}};
 
 window.claude={use:n=>n==='db'?boot().then(()=>db).catch(()=>null):n==='user'?boot().then(()=>user).catch(()=>null):Promise.resolve(null)};
 
-/* First visit to a crew link: ask for a name so friends know who's going. */
+/* ---------- names ---------- */
 function savedName(){try{return localStorage.getItem(NAME_KEY)||''}catch(e){return ''}}
-async function saveName(n){
- try{localStorage.setItem(NAME_KEY,n)}catch(e){}
- const uid=await boot();names[uid]=n;
- try{await root.collection('people').doc(uid).set({name:n,ts:Date.now()})}catch(e){console.warn('[web] name',e)}
+const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,40);
+/* After sign-in: make sure people/<uid> has a name. Order: typed at sign-up, already saved for this crew, the account's name, this device's old name. */
+async function ensureName(u,typed){
+ let have='';
+ try{const d=await root.collection('people').doc(u.uid).get();const n=d.exists&&d.data().name;if(typeof n==='string')have=n}catch(e){}
+ const n=cleanName(typed)||have||cleanName(u.displayName)||savedName();
+ if(!n)return '';
+ names[u.uid]=n;try{localStorage.setItem(NAME_KEY,n)}catch(e){}
+ if(n!==have){try{await root.collection('people').doc(u.uid).set({name:n,ts:Date.now()},{merge:true})}catch(e){console.warn('[web] name',e)}}
+ return n;
 }
 function askName(){
  const W=window.W;if(!W||!W.openSheet)return;
@@ -3067,14 +3082,198 @@ function askName(){
 }
 function hookName(){
  const W=window.W;if(!W||!W.onSubmit)return;
- W.onSubmit('wnamef',async fm=>{const i=fm.elements.n,v=i.value.replace(/\s+/g,' ').trim().slice(0,40);
+ W.onSubmit('wnamef',async fm=>{const i=fm.elements.n,v=cleanName(i.value);
   i.setAttribute('aria-invalid',!v);const m=document.getElementById('wn-e');if(m)m.hidden=!!v;if(!v){i.focus();return}
-  W.closeTop&&W.closeTop();await saveName(v);W.update();W.snack&&W.snack('You’re in. Tap Going on anything you’re down for.')});
- const n=savedName();
- if(n){boot().then(uid=>{names[uid]=n;root.collection('people').doc(uid).set({name:n,ts:Date.now()},{merge:true}).catch(()=>{})}).catch(()=>{})}
- else setTimeout(askName,400);
+  W.closeTop&&W.closeTop();const u=auth.currentUser;if(u)await ensureName(u,v);W.update();W.snack&&W.snack('You’re in. Tap Going on anything you’re down for.')});
 }
-window.WEB_AFTER_START=hookName;
+
+/* ---------- moving an old anonymous visit's plans to an account that already existed ---------- */
+async function readMine(uid){const o={};await Promise.all(KINDS.map(async k=>{try{const d=await root.collection(k).doc(uid).get();if(d.exists)o[k]=d.data()}catch(e){}}));return o}
+function mergeDoc(k,old,cur){
+ if(!cur)return old;if(k==='people')return null;
+ const out={...cur};
+ for(const key in old){const a=old[key],b=cur[key];
+  if(Array.isArray(a)){const bl=Array.isArray(b)?b:[],seen=new Set(bl.map(x=>JSON.stringify(x)));out[key]=bl.concat(a.filter(x=>!seen.has(JSON.stringify(x)))).slice(-(k==='msgs'?100:50))}
+  else if(a&&typeof a==='object'){out[key]={...a,...(b&&typeof b==='object'?b:{})}}
+  else if(!(key in cur))out[key]=a}
+ return out}
+/* go() signs in to an account that already exists. Called only once that account is known to be good,
+   so the old anonymous docs are deleted first (only their owner may delete them), then merged into the account's docs. */
+async function moveTo(go){
+ const old=auth.currentUser,oid=old&&old.isAnonymous?old.uid:'';
+ const saved=oid?await readMine(oid):{},ks=Object.keys(saved);
+ await Promise.all(ks.map(k=>root.collection(k).doc(oid).delete().catch(()=>{})));
+ let u;
+ try{u=(await go()).user}
+ catch(e){await Promise.all(ks.map(k=>root.collection(k).doc(oid).set(saved[k]).catch(()=>{})));throw e}
+ if(u.uid!==oid)for(const k of ks){const ref=root.collection(k).doc(u.uid);let cur=null;try{const d=await ref.get();cur=d.exists?d.data():null}catch(e){}
+  const out=mergeDoc(k,saved[k],cur);if(out){try{await ref.set(out)}catch(e){console.warn('[web] move',k,e&&e.code)}}}
+ return u;
+}
+
+/* ---------- sign-in screen ---------- */
+const GLOGO='<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const IN_APP=/Instagram|FBAN|FBAV|FB_IAB|Snapchat|musical_ly|BytedanceWebview|LinkedInApp|\bLine\//i.test(navigator.userAgent);
+const CSS=`.gate-wait #app{visibility:hidden}
+.gate{position:fixed;inset:0;z-index:55;overflow:auto;background:var(--bg);color:var(--ink);padding:calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 28px)}
+.gate-in{max-width:420px;margin:0 auto}
+.gate-mark{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;background:var(--ink);color:var(--bg);font:900 26px/1 var(--fd)}
+.gate h1{margin:18px 0 10px}
+.gate .lede{font-size:16px;line-height:1.45;color:var(--ink2);margin:0 0 22px}
+.gate .note{background:var(--surface2);border-radius:var(--rs);padding:12px 14px;font-size:14px;line-height:1.45;margin:0 0 14px}
+.gbtn{background:light-dark(#fff,#131314);color:light-dark(#1F1F1F,#E3E3E3);border:1px solid light-dark(#747775,#8E918F);font-weight:600}
+.gbtn:disabled{opacity:.6}
+.glogo{width:20px;height:20px;flex:none}
+.gate-or{display:flex;align-items:center;gap:12px;margin:22px 0 14px;color:var(--ink2);font-size:13px;font-weight:600}
+.gate-or::before,.gate-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.gate .seg{margin:0 0 16px}
+.gate form .fld{margin-bottom:12px}
+.gate .hint{font-size:13px;color:var(--ink2);font-weight:400}
+.gate .ok{background:var(--ok-bg);color:var(--ok-ink);border-radius:var(--rs);padding:10px 12px;font-size:14px;font-weight:600;margin:0 0 10px}
+.gate .err:empty{display:none}
+.gate .linkbtn{display:block;margin:12px auto 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--ink);font:600 15px/1 var(--f);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.acct{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.acct .meta{overflow-wrap:anywhere}`;
+const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
+
+let GATE=null,MODE='up',BUSY=false,ERR='',BADF='',OK='';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keyOf=x=>x.name||((x.dataset&&x.dataset.g||'')+(x.dataset&&x.dataset.v||''));
+function gateHtml(){
+ const up=MODE==='up',inv=f=>BADF===f?' aria-invalid="true" aria-describedby="gate-e"':'';
+ return `<div class="gate-in"><span class="gate-mark" aria-hidden="true">W</span>
+ <h1 id="gate-t">Join the crew</h1>
+ <p class="lede">Sign in once so friends see who’s going. You’ll stay signed in on this device, and your plans follow you to your others.</p>
+ ${IN_APP?'<p class="note">Google sign-in doesn’t work inside Instagram, Facebook or TikTok. Open this link in Safari or Chrome, or use email below.</p>':''}
+ <button class="btn gbtn full" type="button" data-g="google"${BUSY?' disabled':''}>${GLOGO}Continue with Google</button>
+ <div class="gate-or">or use email</div>
+ <div class="seg" role="group" aria-label="Email account"><button type="button" data-g="mode" data-v="up" aria-pressed="${up}">Create account</button><button type="button" data-g="mode" data-v="in" aria-pressed="${!up}">Sign in</button></div>
+ <form id="gate-f" novalidate>
+  ${up?`<label class="fld"><span>Your name</span><input name="n" maxlength="40" autocomplete="name"${inv('n')}></label>`:''}
+  <label class="fld"><span>Email</span><input name="e" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120"${inv('e')}></label>
+  <label class="fld"><span>Password${up?' <span class="hint">(6 or more characters)</span>':''}</span><input name="p" type="password" autocomplete="${up?'new-password':'current-password'}" maxlength="100"${inv('p')}></label>
+  ${OK?`<p class="ok" role="status">${esc(OK)}</p>`:''}
+  <p class="err" id="gate-e" role="alert">${esc(ERR)}</p>
+  <button class="btn pri full" type="submit"${BUSY?' disabled':''}>${BUSY?'One sec…':up?'Create account':'Sign in'}</button>
+  ${up?'':'<button type="button" class="linkbtn" data-g="reset">Forgot password?</button>'}
+ </form>
+ <p class="fine">Your name, RSVPs and messages are shared with everyone who has this crew link.</p></div>`;
+}
+function paintGate(focusSel){
+ if(!GATE)return;
+ const f=GATE.querySelector('#gate-f'),keep={};if(f)for(const el of f.elements)if(el.name)keep[el.name]=el.value;
+ const a=document.activeElement,ak=a&&GATE.contains(a)?keyOf(a):'';
+ GATE.innerHTML=gateHtml();
+ const f2=GATE.querySelector('#gate-f');for(const el of f2.elements)if(el.name&&keep[el.name]!=null)el.value=keep[el.name];
+ const t=focusSel?GATE.querySelector(focusSel):ak?[...GATE.querySelectorAll('input,button')].find(x=>keyOf(x)===ak):null;
+ if(t&&!t.disabled)t.focus({preventScroll:true});
+}
+function openGate(){
+ if(GATE)return;
+ GATE=document.createElement('div');GATE.className='gate';
+ GATE.setAttribute('role','dialog');GATE.setAttribute('aria-modal','true');GATE.setAttribute('aria-labelledby','gate-t');
+ document.body.append(GATE);const appEl=document.getElementById('app');if(appEl)appEl.inert=true;
+ document.documentElement.classList.add('lock');
+ paintGate();GATE.querySelector('[data-g=google]').focus({preventScroll:true});
+ GATE.addEventListener('click',ev=>{const b=ev.target.closest('[data-g]');if(!b||b.disabled)return;
+  const g=b.dataset.g;
+  if(g==='google')google();
+  else if(g==='mode'){if(MODE!==b.dataset.v){MODE=b.dataset.v;ERR='';BADF='';OK='';paintGate()}}
+  else if(g==='reset')reset();
+ });
+ GATE.addEventListener('submit',ev=>{ev.preventDefault();email()});
+}
+function closeGate(){if(!GATE)return;GATE.remove();GATE=null;const appEl=document.getElementById('app');if(appEl)appEl.inert=false;document.documentElement.classList.remove('lock')}
+function setErr(msg,field){ERR=msg;BADF=field||'';OK='';BUSY=false;paintGate(field?`[name=${field}]`:null)}
+const NOMATCH='That email and password don’t match. Check them, or tap Forgot password.';
+const ERRS={
+ 'auth/invalid-email':['Enter a valid email address.','e'],
+ 'auth/missing-email':['Enter your email address.','e'],
+ 'auth/weak-password':['Use a password with 6 or more characters.','p'],
+ 'auth/missing-password':['Enter your password.','p'],
+ 'auth/invalid-credential':[NOMATCH,'p'],
+ 'auth/invalid-login-credentials':[NOMATCH,'p'],
+ 'auth/wrong-password':[NOMATCH,'p'],
+ 'auth/user-not-found':[NOMATCH,'p'],
+ 'auth/user-disabled':['This account is turned off.',''],
+ 'auth/too-many-requests':['Too many tries. Wait a minute, then try again.',''],
+ 'auth/network-request-failed':['No connection. Check it, then try again.',''],
+ 'auth/popup-blocked':['Your browser blocked the Google window. Tap Continue with Google again, or use email.',''],
+ 'auth/web-storage-unsupported':['This browser is blocking sign-in. Open the link in Safari or Chrome.',''],
+ 'auth/operation-not-supported-in-this-environment':['Google sign-in doesn’t work in this browser. Open the link in Safari or Chrome, or use email.',''],
+ 'auth/unauthorized-domain':['Sign-in isn’t set up for this address yet.','']
+};
+function fail(e){
+ const c=e&&e.code||'';console.warn('[web] sign-in',c);
+ if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'||c==='auth/user-cancelled'){BUSY=false;paintGate();return}
+ if(c==='auth/email-already-in-use'||c==='auth/account-exists-with-different-credential'){MODE='in';setErr('That email already has an account. Sign in with its password.','p');return}
+ const m=ERRS[c]||['Couldn’t sign you in. Try again.',''];setErr(m[0],m[1]);
+}
+function google(){
+ if(BUSY)return;
+ const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+ const cur=auth.currentUser;
+ /* Start the popup straight from the tap, before anything async, or Safari blocks it. */
+ const pr=cur&&cur.isAnonymous?cur.linkWithPopup(p):auth.signInWithPopup(p);
+ BUSY=true;ERR='';BADF='';OK='';paintGate();
+ pr.then(r=>finish(r.user,''),async e=>{
+  if(e&&e.code==='auth/credential-already-in-use'){
+   const c=e.credential||(firebase.auth.GoogleAuthProvider.credentialFromError&&firebase.auth.GoogleAuthProvider.credentialFromError(e));
+   if(c){try{const u=await moveTo(()=>auth.signInWithCredential(c));return finish(u,'')}catch(e2){return fail(e2)}}
+  }
+  fail(e);
+ });
+}
+const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+async function email(){
+ if(BUSY)return;
+ const f=GATE.querySelector('#gate-f'),n=f.elements.n?cleanName(f.elements.n.value):'',e=f.elements.e.value.trim(),p=f.elements.p.value;
+ if(MODE==='up'&&!n)return setErr('Enter your name so friends know who you are.','n');
+ if(!EMAIL.test(e))return setErr('Enter a valid email address.','e');
+ if(!p)return setErr('Enter your password.','p');
+ if(MODE==='up'&&p.length<6)return setErr('Use a password with 6 or more characters.','p');
+ BUSY=true;ERR='';BADF='';OK='';paintGate();
+ try{
+  const cur=auth.currentUser;let u;
+  if(MODE==='up'){
+   if(cur&&cur.isAnonymous)u=(await cur.linkWithCredential(firebase.auth.EmailAuthProvider.credential(e,p))).user;
+   else u=(await auth.createUserWithEmailAndPassword(e,p)).user;
+   try{await u.updateProfile({displayName:n})}catch(x){}
+  }else if(cur&&cur.isAnonymous){
+   /* Check the password on a side connection first, so a typo never touches the old plans. */
+   const side=firebase.initializeApp(CFG.firebase,'check'+Date.now());
+   try{const sa=authOf(side);await sa.setPersistence(firebase.auth.Auth.Persistence.NONE);await sa.signInWithEmailAndPassword(e,p);await sa.signOut()}
+   finally{side.delete().catch(()=>{})}
+   u=await moveTo(()=>auth.signInWithEmailAndPassword(e,p));
+  }else u=(await auth.signInWithEmailAndPassword(e,p)).user;
+  await finish(u,n);
+ }catch(x){fail(x)}
+}
+async function reset(){
+ if(BUSY)return;
+ const f=GATE.querySelector('#gate-f'),e=f.elements.e.value.trim();
+ if(!EMAIL.test(e))return setErr('Enter your email above, then tap Forgot password.','e');
+ BUSY=true;paintGate();
+ try{await auth.sendPasswordResetEmail(e);ERR='';BADF='';OK=`If ${e} has an account, a reset link is on its way. Check your inbox and spam.`;BUSY=false;paintGate()}
+ catch(x){fail(x)}
+}
+async function finish(u,typed){
+ const n=await ensureName(u,typed);
+ BUSY=false;closeGate();signedIn(u);
+ const W=window.W;
+ if(!n)setTimeout(askName,300);
+ else if(W&&W.snack)W.snack(`You’re in, ${n.split(' ')[0]}. Tap Going on anything you’re down for.`);
+}
+
+function start(){
+ hookName();
+ firstUser().then(u=>{
+  document.documentElement.classList.remove('gate-wait');
+  if(real(u))ensureName(u,'').then(n=>{if(!n)setTimeout(askName,400)});
+  else openGate();
+ });
+}
+window.WEB_AFTER_START=start;
 })();
 
 </script>
@@ -3175,8 +3374,12 @@ function render(){
  <label class="fld"><span>About you (optional)</span><textarea id="pf-a" name="a" rows="2" maxlength="160" placeholder="Usual spots, go-to drink, what you’re down for">${esc(me().about||'')}</textarea></label>
  <label class="fld"><span>Instagram (optional)</span><input id="pf-i" name="i" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourhandle" value="${me().ig?'@'+esc(me().ig):''}"${bad==='i'?' aria-invalid="true" aria-describedby="pf-ie"':''}></label>${bad==='i'?'<p id="pf-ie" class="err">Use letters, numbers, periods or underscores, up to 30.</p>':''}
  <p class="fine">Your photo and details are shared with everyone who has your crew link.</p>
- <button class="btn pri full" type="submit" data-k="pf-save"${BUSY?' disabled':''}>${BUSY?'Saving…':'Save profile'}</button></form>`;
+ <button class="btn pri full" type="submit" data-k="pf-save"${BUSY?' disabled':''}>${BUSY?'Saving…':'Save profile'}</button></form>${acct()}`;
 }
+/* Which account this is, and a way out of it. */
+function acct(){const a=FS.account&&FS.account();if(!a)return '';
+ return `<div class="acct"><span class="meta">Signed in with ${a.via}${a.email?` as ${esc(a.email)}`:''}</span><button type="button" class="btn sec sm" data-a="pf-out" data-k="pf-out">Sign out</button></div>`}
+W.on('pf-out',()=>{FS.signOut()});
 W.youRow({key:'profile',label:'Your profile',title:'Your profile',icon:I.users,sub:()=>me().photo||me().about?(FS.myName()||'Your profile'):'Add a photo and a line about you',render});
 W.onChange('pf-file',async el=>{const f=el.files&&el.files[0];if(!f)return;try{DRAFT=await shrink(f);bad=''}catch(e){bad='p'}W.repaintTop()});
 W.on('pf-nopic',()=>{DRAFT='';W.repaintTop()});
