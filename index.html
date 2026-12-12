@@ -3421,9 +3421,20 @@ const IN_APP=/Instagram|FBAN|FBAV|FB_IAB|Snapchat|musical_ly|BytedanceWebview|Li
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let DEFER=null,DONE=false;
 
+/* Chrome offers Install only when the manifest names a start address, and that address has to be this crew's link:
+   iPhone home screen apps don't share Safari's storage, so the crew code must travel in it. So the page swaps in a copy
+   of manifest.webmanifest made for this crew. (Checked with Chrome's installability report: no errors.) */
+function crewManifest(g){
+ const l=document.querySelector('link[rel=manifest]');if(!l||!window.Blob||!URL.createObjectURL)return;
+ fetch(l.href).then(r=>r.json()).then(m=>{
+  const abs=u=>new URL(u,l.href).href,start=new URL(location.pathname,location.href);start.searchParams.set('g',g);
+  m.start_url=start.href;m.scope=abs('./');m.id=abs('./');m.icons=(m.icons||[]).map(i=>({...i,src:abs(i.src)}));
+  l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
+ }).catch(e=>console.warn('[manifest]',e&&e.message));
+}
 /* Remember the crew, so an installed app opened without the code still lands in it. */
 (()=>{const q=new URLSearchParams(location.search),g=q.get('g')||'',ok=/^[A-Za-z0-9]{16,40}$/;
- try{if(ok.test(g))localStorage.setItem(CREW,g);
+ try{if(ok.test(g)){localStorage.setItem(CREW,g);crewManifest(g)}
   else if(standalone()){const s=localStorage.getItem(CREW)||'';if(ok.test(s)){q.set('g',s);location.replace(location.pathname+'?'+q+location.hash)}}}catch(e){}})();
 
 if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
