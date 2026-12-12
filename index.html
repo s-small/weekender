@@ -12,9 +12,14 @@
 <meta property="og:url" content="https://s-small.github.io/weekender/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0B0B0B">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2EFE6">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0B0B">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Weekender">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0B0B'/%3E%3Ctext x='32' y='46' font-family='Arial Black,Arial' font-weight='900' font-size='40' text-anchor='middle' fill='%23F2EFE6'%3EW%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="thumb.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet">
@@ -3395,6 +3400,77 @@ W.onSubmit('pff',async fm=>{
 W.hook('friendActions',f=>{const p=W.who(f);if(!p.live||(!p.about&&!p.ig))return '';
  return `<div class="pf-about">${p.about?`<p>${esc(p.about)}</p>`:''}${p.ig?`<a class="btn sec sm" href="https://www.instagram.com/${esc(p.ig)}/" target="_blank" rel="noopener">@${esc(p.ig)} on Instagram ${I.ext||''}</a>`:''}</div>`});
 W.listen&&W.listen('start',load);load();
+})();
+
+</script>
+<script>
+/* Weekender web: put the app on the home screen (iOS and Android), and register the service worker (web/sw.js)
+   that makes it installable and shows notifications.
+   Android and desktop Chrome: the browser's own install prompt, kept until the person taps Install.
+   iOS has no prompt, so it shows the Share > Add to Home Screen steps. A home screen app on iOS keeps its own
+   storage, so people sign in once more inside it; the crew code travels in the app's start address. */
+(()=>{
+'use strict';
+const W=window.W;if(!W||!W.youRow)return;
+const {esc,I}=W;
+const HIDE='weekender.web.install.hide',CREW='weekender.web.crew';
+const ua=navigator.userAgent;
+const IOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+const ANDROID=/Android/.test(ua);
+const IN_APP=/Instagram|FBAN|FBAV|FB_IAB|Snapchat|musical_ly|BytedanceWebview|LinkedInApp|\bLine\//i.test(ua);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let DEFER=null,DONE=false;
+
+/* Remember the crew, so an installed app opened without the code still lands in it. */
+(()=>{const q=new URLSearchParams(location.search),g=q.get('g')||'',ok=/^[A-Za-z0-9]{16,40}$/;
+ try{if(ok.test(g))localStorage.setItem(CREW,g);
+  else if(standalone()){const s=localStorage.getItem(CREW)||'';if(ok.test(s)){q.set('g',s);location.replace(location.pathname+'?'+q+location.hash)}}}catch(e){}})();
+
+if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
+ const reg=()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('[sw]',e&&e.message));
+ if(document.readyState==='complete')reg();else addEventListener('load',reg);
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFER=e;W.update()});
+addEventListener('appinstalled',()=>{DEFER=null;DONE=true;W.closeAll&&W.closeAll();W.update();W.snack('Weekender is on your home screen')});
+
+const hidden=()=>{try{return localStorage.getItem(HIDE)==='1'}catch(e){return false}};
+const offer=()=>!standalone()&&!DONE&&!!(DEFER||IOS||ANDROID);
+const crew=()=>!!(W.crewLink&&W.crewLink());
+
+const css=document.createElement('style');css.textContent=`.inst{display:flex;align-items:center;gap:12px;margin:14px 0 2px;padding:12px 8px 12px 14px;background:var(--surface2);border-radius:var(--r)}
+.inst-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:9px;background:var(--ink);color:var(--bg);font:900 22px/1 var(--fd)}
+.inst-t{flex:1;min-width:0;display:grid;gap:2px}.inst-t b{font-size:15px;line-height:1.25}.inst-t .meta{font-size:13px}
+.inst .btn{min-height:40px;padding:0 16px}
+.steps{margin:4px 0 14px;padding-left:24px;display:grid;gap:12px;line-height:1.45}.steps b{font-weight:700}
+.inst-note{background:var(--surface2);border-radius:var(--rs);padding:12px 14px;font-size:14px;line-height:1.45}`;
+document.head.append(css);
+
+function body(){
+ if(standalone())return `<p>You’re using the Weekender app. Find it on your home screen next time.</p>`;
+ if(DONE)return `<p>Weekender is on your home screen.</p>`;
+ if(DEFER)return `<p>Install Weekender on this ${ANDROID?'phone':'device'}. It opens full screen from your home screen, like any app.</p><button class="btn pri full" data-a="inst-go" data-k="inst-go">${I.down||''}Install Weekender</button>`;
+ if(IOS&&IN_APP)return `<p class="inst-note">This browser can’t add apps. Open this link in Safari first: tap the ••• or compass button and choose Open in Safari.</p>`;
+ if(IOS)return `<ol class="steps"><li>Tap the <b>Share</b> button. In Safari it can be inside the <b>•••</b> menu.</li><li>Tap <b>Add to Home Screen</b>. Scroll down or tap <b>More</b> if you don’t see it.</li><li>Leave <b>Open as Web App</b> on, then tap <b>Add</b>.</li></ol><p class="fine">Open it from your home screen and sign in once more. After that it remembers you.</p>`;
+ if(ANDROID)return `<ol class="steps"><li>Tap your browser’s <b>⋮</b> menu.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>${IN_APP?'<p class="fine">If you don’t see it, open this link in Chrome first.</p>':''}`;
+ return `<p>Open your crew link on your phone, then add Weekender to your home screen from there.</p>`;
+}
+const sheet=()=>W.openSheet('you:install',()=>({title:'Get the app',body:body()}));
+W.youRow({key:'install',label:'Get the app',title:'Get the app',icon:I.down||I.plus,
+ sub:()=>standalone()?'You’re using the app':'Add Weekender to your home screen',render:body});
+
+/* One quiet card on Discover until it's installed or hidden. */
+W.hook('discoverSections',()=>{
+ if(!crew()||!offer()||hidden())return '';
+ return `<div class="inst"><span class="inst-ic" aria-hidden="true">W</span><div class="inst-t"><b>Get the app</b><span class="meta">Weekender on your home screen</span></div><button class="btn pri sm" data-a="inst-open" data-k="inst-open">${DEFER?'Install':'Show me'}</button><button class="icon-btn ghost" data-a="inst-hide" data-k="inst-hide" aria-label="Hide Get the app">${I.close}</button></div>`;
+});
+async function prompt(){
+ const e=DEFER;if(!e)return sheet();
+ try{await e.prompt();const c=await e.userChoice;DEFER=null;if(c&&c.outcome==='accepted'){DONE=true;W.closeAll&&W.closeAll()}W.update()}
+ catch(x){DEFER=null;W.update();sheet()}
+}
+W.on('inst-open',()=>{if(DEFER)prompt();else sheet()});
+W.on('inst-go',()=>prompt());
+W.on('inst-hide',()=>{try{localStorage.setItem(HIDE,'1')}catch(e){}W.update();W.snack('Hidden. It’s in You › Get the app anytime.')});
 })();
 
 </script>
