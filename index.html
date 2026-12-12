@@ -1375,7 +1375,7 @@ EVENTS:[
 {"title": "DJ Gabriel Spencer at Fern Bar", "venue": "Fern Bar", "neighborhood": "Crossroads", "date": "2026-12-12", "start": "9:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "Saturday DJ night at the Crossroads cocktail bar, 9 PM to 1 AM, per the bar's weekly lineup.", "source_url": "https://www.instagram.com/p/DgwrgmnBJF6/", "ticket_url": null},
 {"title": "Just Des. at Bar Phoebe", "venue": "Bar Phoebe", "neighborhood": "East Crossroads", "date": "2026-12-12", "start": "9:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "Just Des. plays Bar Phoebe (708 E 18th St) from 9 PM to 1 AM, per the flyer.", "source_url": "https://www.instagram.com/p/Dgv3OXKta5U/", "ticket_url": null},
 {"title": "JUICEBOX", "venue": "Sound Bite Social at Warehouse on Broadway", "neighborhood": "Midtown", "date": "2026-12-11", "start": "8:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": true, "blurb": "KCRG presents JUICEBOX at Sound Bite, the food and music room at Warehouse on Broadway (3951 Broadway).", "source_url": "https://www.facebook.com/events/2817952091991255/", "ticket_url": "https://www.etix.com/ticket/p/63903557/juicebox-kansas-city-warehouse-on-broadway"},
-{"title": "K-State vs. Wichita State Pregame", "venue": "McFadden's Sports Saloon", "neighborhood": "Power & Light", "date": "2026-12-11", "start": "5:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "K-State and Wichita State alumni groups both host pregame parties at this Power & Light sports bar before tip-off at T-Mobile Center.", "source_url": "https://www.facebook.com/events/1638736018054207/", "ticket_url": null},
+{"title": "K-State vs. Wichita State Pregame", "venue": "McFadden's Sports Saloon", "neighborhood": "Power & Light", "date": "2026-12-11", "start": "5:00 PM", "category": "Sports", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "K-State and Wichita State alumni groups both host pregame parties at this Power & Light sports bar before tip-off at T-Mobile Center.", "source_url": "https://www.facebook.com/events/1638736018054207/", "ticket_url": null},
 {"title": "Jingle Bell Jammies Party", "venue": "Sandbox KC", "neighborhood": "Northland", "date": "2026-12-12", "start": "8:00 PM", "category": "Nightlife", "price_min": null, "price_max": null, "free": false, "ticketed": false, "blurb": "Pajama party with holiday cocktails at the Northland bar and games spot (509 NW Barry Rd). Starts at 8.", "source_url": "https://www.facebook.com/events/1776180257610163/", "ticket_url": null},
 {"title": "DJ Luis presents Baileoteo ft. DJ Turntup", "venue": "The Ship", "neighborhood": "West Bottoms", "date": "2026-12-11", "start": "9:00 PM", "category": "Nightlife", "price_min": 10, "price_max": 15, "free": false, "ticketed": true, "door": true, "blurb": "Reggaeton night with DJ Luis and DJ Turntup spinning Latin and hip-hop, 9 PM to 1 AM. 21+. $10 advance, $15 day of show.", "source_url": "https://www.eventbrite.com/e/dj-luis-presents-baileoteo-ft-dj-turntup-tickets-2004435446378", "ticket_url": "https://www.eventbrite.com/e/dj-luis-presents-baileoteo-ft-dj-turntup-tickets-2004435446378"},
 {"title": "El Rebozo De Maria: Latino Rock n' Roll", "venue": "The Ship, Classic Lounge", "neighborhood": "West Bottoms", "date": "2026-12-11", "start": "10:00 PM", "category": "Music", "price_min": 10, "price_max": 10, "free": false, "ticketed": true, "blurb": "Latino rock in The Ship's Classic Lounge. Doors 9 PM, show 10 PM. 21+.", "source_url": "https://www.eventbrite.com/e/el-rebozo-de-maria-latino-rock-n-roll-tickets-2004546300947", "ticket_url": "https://www.eventbrite.com/e/el-rebozo-de-maria-latino-rock-n-roll-tickets-2004546300947"},
@@ -1512,7 +1512,7 @@ const evEnd=e=>{const s=evStart(e);if(mins(e.start)<0){const x=new Date(s);x.set
 const status=e=>{const n=now();return evEnd(e)<n?'past':evStart(e)<=n?'live':'upcoming'};
 
 /* ---------- people ---------- */
-const XWHO=[],XCREW=[];
+const XWHO=[],XCREW=[],XF=[],XFC=[],XCLR=[];let XINV=null;
 const who=id=>{const p=PEOPLE[id];if(p)return {id,...p};const a=(S.added||[]).find(x=>x.id===id);if(a)return a;for(const f of XWHO){try{const r=f(id);if(r)return {id,c:'#5B5560',phone:'',h:'',...r}}catch(e){console.error('[W who]',e)}}return {id,n:'Friend',h:'',c:'#5B5560',phone:''}};
 const first=id=>who(id).n.split(' ')[0];
 const ini=id=>who(id).n.split(/\s+/).map(w=>w[0]||'').slice(0,2).join('').toUpperCase();
@@ -1594,12 +1594,12 @@ async function download(filename,text,mime='text/plain'){
 /* ---------- lists ---------- */
 function fgo(e){const g=goingIds(e.id),me=S.rsvp[e.id]==='going';if(!g.length&&!me)return '';const names=(me?['You']:[]).concat(g.map(first));const txt=names.length>2?`${names[0]} +${names.length-1}`:names.join(' & ');return `<span class="fg"><span class="avs">${me?meAv('sm'):''}${g.slice(0,me?2:3).map(f=>av(f,'sm')).join('')}</span>${esc(txt)} going</span>`}
 const rowPrice=e=>e.free?'Free':e.price_min==null?'':priceTxt(e);
-const evRow=e=>{const s=status(e),p=rowPrice(e);return `<a class="er${s==='past'?' ended':''}" href="#event-${e.id}" data-k="ev-${e.id}"><span class="er-t">${s==='live'?'<b>Now</b>':s==='past'?'Ended':esc(tm(e))}</span><span class="er-b"><span class="er-h">${esc(e.title)}</span><span class="er-m">${esc(short(e.venue))}${p?` · ${esc(p)}`:''}</span>${fgo(e)}</span></a>`};
+const evRow=e=>{const s=status(e),p=rowPrice(e);return `<a class="er${s==='past'?' ended':''}" href="#event-${e.id}" data-k="ev-${e.id}"><span class="er-t">${s==='live'?'<b>Now</b>':s==='past'?'Ended':esc(tm(e))}</span><span class="er-b"><span class="er-h">${esc(e.title)}</span><span class="er-m">${esc(short(e.venue))}${p?` · ${esc(p)}`:''}</span>${fgo(e)}${runHooks('eventRowExtras',e)}</span></a>`};
 const ccard=e=>`<a class="cc" href="#event-${e.id}" data-k="car-${e.id}">${art(e)}<div class="b"><h3>${esc(e.title)}</h3><p class="meta"><span class="nw">${D(e.date).s} · ${esc(tm(e))}</span> · ${esc(e.neighborhood||short(e.venue))}</p><div class="row2"><span class="price${e.free?' free':''}">${esc(priceTxt(e))}</span>${fgo(e)}</div></div></a>`;
 function srcHosts(){const m={};EV.forEach(e=>{const u=okUrl(e.source_url);if(u){const h=host(u);(m[h]=m[h]||{h,n:0,u}).n++}});return Object.values(m).sort((a,b)=>b.n-a.n||a.h.localeCompare(b.h))}
-function filtered(withPast){const q=S.q.trim().toLowerCase();return EV.filter(e=>(withPast||S.showPast||status(e)!=='past')&&(S.day==='all'||e.date===S.day)&&(S.cat==='All'||e.cat===S.cat)&&(!S.free||e.free)&&(!S.fr||cnt(e.id,'going')>0)&&(!q||[e.title,e.venue,e.neighborhood,e.cat,e.blurb].join(' ').toLowerCase().includes(q)))}
+function filtered(withPast){const q=S.q.trim().toLowerCase();return EV.filter(e=>(withPast||S.showPast||status(e)!=='past')&&(S.day==='all'||e.date===S.day)&&(S.cat==='All'||e.cat===S.cat)&&(!S.free||e.free)&&(!S.fr||cnt(e.id,'going')>0)&&(!q||[e.title,e.venue,e.neighborhood,e.cat,e.blurb].join(' ').toLowerCase().includes(q))&&XF.every(f=>{try{return f(e)!==false}catch(x){console.error('[W filter]',x);return true}}))}
 const plansToggle=act=>`<div class="seg ptog" role="group" aria-label="Plans view"><a href="#plans" data-k="pt-list" aria-current="${act==='plans'?'page':'false'}">List</a>${VIEWS.calendar?`<a href="#calendar" data-k="pt-cal" aria-current="${act==='calendar'?'page':'false'}">Calendar</a>`:''}<a href="#tickets" data-k="pt-tk" aria-current="${act==='tickets'?'page':'false'}">Tickets</a></div>`;
-const nFilt=()=>(S.fr?1:0)+(S.free?1:0)+(S.cat!=='All'?1:0);
+const nFilt=()=>(S.fr?1:0)+(S.free?1:0)+(S.cat!=='All'?1:0)+XFC.reduce((a,f)=>{try{return a+(+f()||0)}catch(x){return a}},0);
 
 /* ---------- views ---------- */
 function results(){
@@ -1621,7 +1621,7 @@ function vDiscover(){
 function openFilters(){openSheet('filters',()=>{const cats=['All',...Object.keys(CAT).filter(c=>EV.some(e=>e.cat===c))],n=filtered().length,nf=nFilt();
  return {title:'Filters',body:`<div class="swrow in"><label for="f-fr"><b>Friends going</b><span class="meta">Only events a friend said Going to</span></label><button id="f-fr" class="sw" role="switch" aria-checked="${S.fr}" data-a="fr" data-k="f-fr"></button></div>
  <div class="swrow in"><label for="f-free"><b>Free</b><span class="meta">No ticket or cover needed</span></label><button id="f-free" class="sw" role="switch" aria-checked="${S.free}" data-a="free" data-k="f-free"></button></div>
- <h3 class="lbl">Category</h3><div class="chips wrap" role="group" aria-label="Category">${cats.map(x=>`<button class="chip" data-a="cat" data-v="${esc(x)}" data-k="cat-${esc(x)}" aria-pressed="${S.cat===x}">${PLAT==='android'&&S.cat===x?I.check:''}${esc(x)}</button>`).join('')}</div>`,
+ <h3 class="lbl">Category</h3><div class="chips wrap" role="group" aria-label="Category">${cats.map(x=>`<button class="chip" data-a="cat" data-v="${esc(x)}" data-k="cat-${esc(x)}" aria-pressed="${S.cat===x}">${PLAT==='android'&&S.cat===x?I.check:''}${esc(x)}</button>`).join('')}</div>${runHooks('filterSections')}`,
  foot:`<div class="pair"><button class="btn sec" data-a="fclear" data-k="fclear"${nf?'':' disabled'}>Clear</button><button class="btn pri" data-a="close" data-k="fdone">${n?`Show ${n} event${n===1?'':'s'}`:'Nothing matches'}</button></div>`}})}
 function planCard(e){
  const my=S.rsvp[e.id],q=tix(e.id).reduce((a,b)=>a+b.qty,0),g=cnt(e.id,'going'),m=cnt(e.id,'maybe'),inv=cnt(e.id,'invited'),mt=S.meet[e.id],ids=Object.keys(crewOf(e.id)),pl=S.plus[e.id]||0;
@@ -1795,7 +1795,7 @@ function buyRender(){
  foot:`<button class="btn pay full" data-a="b-pay" data-k="pay"${B.busy?' aria-disabled="true" aria-busy="true"':''}>${B.busy?'<span class="spin" aria-hidden="true"></span>Processing…':`Pay ${money(tot)} with ${PLAT==='android'?'Google Pay':'Apple Pay'}`}</button><p class="fine c">${B.split&&fr.length?`You cover ${money(tot)} now; your share is ${money(mine)}.`:`You pay ${money(tot)}.`}</p>`};
 }
 function webInvite(id){const e=E(id);if(!e)return;const u=location.origin+location.pathname+location.search+'#event-'+id,t=shareText(e).replace(/\nDetails: \S+$/,'')+'\nRSVP here:';(async()=>{try{if(navigator.share){await navigator.share({title:e.title,text:t,url:u});return}}catch(x){if(x&&x.name==='AbortError')return}try{await navigator.clipboard.writeText(t+' '+u);snack('Invite copied. Paste it in a text.')}catch(x){openShare(id)}})()}
-function openInvite(id){if(WEB){webInvite(id);return}const cur=topSheet();if(!E(id)||(cur&&cur.key==='inv:'+id))return;INV={id,sel:new Set()};openSheet('inv:'+id,()=>{
+function openInvite(id){if(WEB){if(XINV){try{XINV(id);return}catch(x){console.error('[W invite]',x)}}webInvite(id);return}const cur=topSheet();if(!E(id)||(cur&&cur.key==='inv:'+id))return;INV={id,sel:new Set()};openSheet('inv:'+id,()=>{
  const c=crewOf(INV.id),A=S.friends.filter(f=>!c[f]),n=INV.sel.size;
  return {title:'Invite friends',body:A.length?`<p class="meta">They get a notification and can answer Going, Maybe or Can't.</p><button class="linkbtn" data-a="inv-all" data-k="ia">${n===A.length?'Clear all':'Select all'}</button>${A.map(f=>`<label class="ck"><input type="checkbox" data-c="inv" value="${esc(f)}" data-k="iv-${esc(f)}"${INV.sel.has(f)?' checked':''}><span class="box">${I.check}</span>${av(f)}<span class="nm"><b>${esc(who(f).n)}</b><span class="meta">${esc(busy(f)||'Free this weekend')}</span></span></label>`).join('')}<p class="fine">Prototype: replies arrive after a few seconds and are simulated.</p>`:`<div class="empty"><h3>Everyone's invited</h3><p>All your friends already have this one.</p><button class="btn sec" data-a="addf" data-k="inv-add">${I.userPlus}Add a friend</button></div>`,
  foot:A.length?`<button class="btn pri full" data-a="inv-send" data-k="is"${n?'':' disabled'}>${n?`Send ${n} invite${n>1?'s':''}`:'Pick friends to invite'}</button>`:''}})}
@@ -1857,8 +1857,8 @@ const upd=()=>{FULL=true;update()};
 on('setcity',el=>{S.city=el.dataset.v;if(stack.length)closeTop();upd();window.scrollTo(0,0)});
 on('day',el=>{S.day=el.dataset.v;upd()});on('cat',el=>{S.cat=el.dataset.v;upd()});
 on('free',()=>{S.free=!S.free;upd()});on('fr',()=>{S.fr=!S.fr;upd()});on('showpast',()=>{S.showPast=!S.showPast;upd()});
-on('clear',()=>{Object.assign(S,{day:'all',cat:'All',free:false,fr:false,q:''});upd()});
-on('fclear',()=>{Object.assign(S,{cat:'All',free:false,fr:false});upd()});
+on('clear',()=>{Object.assign(S,{day:'all',cat:'All',free:false,fr:false,q:''});XCLR.forEach(f=>{try{f()}catch(x){}});upd()});
+on('fclear',()=>{Object.assign(S,{cat:'All',free:false,fr:false});XCLR.forEach(f=>{try{f()}catch(x){}});upd()});
 on('car',el=>scrollCar(+el.dataset.v));
 on('rsvp',el=>setRsvp(el.dataset.id,el.dataset.v));
 on('plus',el=>{const id=el.dataset.id;S.plus[id]=Math.max(0,Math.min(4,(S.plus[id]||0)+ +el.dataset.v));if(!S.plus[id])delete S.plus[id];emit('plus',{eid:id,n:S.plus[id]||0});update()});
@@ -1959,7 +1959,7 @@ window.W={
  now,evStart,evEnd,status,
  openSheet,closeTop,closeAll,paint,repaintTop,topSheet,openEvent,openInvite,openBuy,openFriend,snack,copy,download,
  errors,
- setRsvp,crewLink,setMePic:u=>{MEPIC=typeof u==='string'&&PIC_RE.test(u)?u:''},picOk:u=>typeof u==='string'&&PIC_RE.test(u),crewMap:fn=>XCREW.push(fn),youRow,openSettings,openCrewList,crewLine,openFilters,openPlanSettings,whoResolver:fn=>XWHO.push(fn),blank,seed
+ setRsvp,crewLink,setMePic:u=>{MEPIC=typeof u==='string'&&PIC_RE.test(u)?u:''},picOk:u=>typeof u==='string'&&PIC_RE.test(u),crewMap:fn=>XCREW.push(fn),youRow,openSettings,openCrewList,crewLine,openFilters,openPlanSettings,whoResolver:fn=>XWHO.push(fn),filterBy:fn=>XF.push(fn),filterCount:fn=>XFC.push(fn),onClear:fn=>XCLR.push(fn),inviteHandler:fn=>{XINV=fn},webInvite,blank,seed
 };
 })();
 
@@ -3053,7 +3053,7 @@ const user={
 };
 
 /* Direct access for web-only features (spots and tips in web/spots.js, profile in web/profile.js). */
-window.WEB_FS={ready:()=>boot().then(uid=>({root,uid})),name:id=>names[id]||'',watchNames,prof:id=>profs[id]||{},
+window.WEB_FS={ready:()=>boot().then(uid=>({root,uid})),name:id=>names[id]||'',people:()=>Object.keys(names),watchNames,prof:id=>profs[id]||{},
  myName:()=>savedName(),
  /* Saves my name and profile details to people/<uid>, merged so other fields stay. */
  async saveProfile(p){const uid=await boot();const d={ts:Date.now()};
@@ -3489,15 +3489,15 @@ W.on('inst-hide',()=>{try{localStorage.setItem(HIDE,'1')}catch(e){}W.update();W.
 <script>
 /* Weekender web: notifications. Each person opts in per device. The push subscription and their choices live in
    groups/<g>/pushsubs/<uid>, which only they can read (see firestore.rules). A GitHub job (.github/notify in the site repo)
-   checks every 5 minutes and sends: crew going, chat messages, meet-up spots, and "starts in 1 hour" reminders.
+   checks every 5 minutes and sends: crew going, invites, chat messages, meet-up spots, check-ins, and "starts in 1 hour" reminders.
    GitHub runs it late at busy times, so notifications can take up to about 20 minutes. */
 (()=>{
 'use strict';
 const W=window.W,FS=window.WEB_FS,CFG=window.WEB_CFG||{};
 if(!W||!W.youRow||!FS||!CFG.vapid)return;
 const {I}=W;
-const TYPES=[['going','Crew going','When someone in your crew marks Going'],['msgs','Chat messages','New messages in your chats'],['meet','Meet-up spots','When someone sets where to meet for a plan you’re going to'],['remind','Starts in 1 hour','A heads-up before events you’re going to']];
-const DEF={going:true,msgs:true,meet:true,remind:true};
+const TYPES=[['going','Crew going','When someone in your crew marks Going'],['invite','Invites','When someone in your crew invites you to a plan'],['msgs','Chat messages','New messages in your chats'],['meet','Meet-up spots','When someone sets where to meet for a plan you’re going to'],['here','Check-ins','When someone checks in at a plan you’re going to'],['remind','Starts in 1 hour','A heads-up before events you’re going to']];
+const DEF={going:true,invite:true,msgs:true,meet:true,here:true,remind:true};
 const NUDGE='weekender.web.notify.nudge';
 const ua=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),PHONE=IOS||/Android/.test(ua);
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -3584,6 +3584,309 @@ W.on('nt-test',()=>test());
 const out=FS.signOut;FS.signOut=async()=>{try{if(isOn()){const ep=SUB.endpoint;try{await SUB.unsubscribe()}catch(e){}await save(subs().filter(x=>x.endpoint!==ep))}}catch(e){}return out.call(FS)};
 W.on('nt-install',()=>{W.closeTop();window.WEB_INSTALL&&window.WEB_INSTALL.open()});
 load();
+})();
+
+</script>
+<script>
+/* Generated by tools/merge_venues.py from web/venues.json. Do not edit. */
+window.WDATA=window.WDATA||{};WDATA.VENUES={"3421 Main St":{"cocktails":"unknown","food":"unknown","type":"other"},"Arvest Bank Theatre at the Midland":{"addr":"1228 Main St, Kansas City, MO 64105","cocktails":"unknown","food":"no","food_src":"https://www.midlandkc.com/venue-info/frequently-asked-questions","lat":39.09887,"lon":-94.58372,"type":"music_venue"},"Azura Amphitheater":{"addr":"633 N 130th St, Bonner Springs, KS 66012","cocktails":"unknown","food":"yes","food_src":"https://www.azuraamp.com/policy-and-faqs.html","lat":39.10966,"lon":-94.88149,"type":"arena"},"Bar Phoebe":{"addr":"708 E 18th St, Kansas City, MO 64108","cocktails":"yes","cocktails_src":"https://barphoebe.com/menu","food":"yes","food_src":"https://barphoebe.com/menu","lat":39.09173,"lon":-94.57515,"type":"bar"},"Bars in Westport, Crossroads and P&L":{"cocktails":"unknown","food":"unknown","type":"other"},"Besos y Abrazos":{"addr":"1323 Walnut St, Kansas City, MO 64106","cocktails":"yes","cocktails_src":"https://powerandlightdistrict.com/Eat-and-Drink/Besos-y-Abrazos","food":"yes","food_src":"https://powerandlightdistrict.com/Eat-and-Drink/Besos-y-Abrazos","lat":39.09818,"lon":-94.5819,"type":"restaurant"},"Beverly's and Strawberry Hill pubs":{"cocktails":"unknown","food":"unknown","type":"other"},"CPKC Stadium":{"addr":"1 Kansas City Current Way, Kansas City, MO 64120","cocktails":"yes","cocktails_src":"https://cpkcstadium.com/food-and-drink-menu","food":"yes","food_src":"https://cpkcstadium.com/food-and-drink-menu","lat":39.11938,"lon":-94.56659,"type":"arena"},"Cable Dahmer Arena":{"addr":"19100 East Valley View Parkway, Independence, MO 64055","cocktails":"yes","cocktails_src":"https://www.cabledahmerarena.com/plan-your-visit/concessions-catering","food":"yes","food_src":"https://www.cabledahmerarena.com/plan-your-visit/concessions-catering","lat":39.03986,"lon":-94.3575,"type":"arena"},"Club Casablanca":{"cocktails":"unknown","food":"unknown","type":"club"},"Crossroads Hotel":{"addr":"2101 Central St, Kansas City, MO 64108","cocktails":"yes","cocktails_src":"https://crossroadshotelkc.com/","food":"yes","food_src":"https://crossroadshotelkc.com/","lat":39.08806,"lon":-94.58722,"type":"other"},"Discotech Kansas City":{"cocktails":"unknown","food":"unknown","type":"other"},"Do816 nightlife calendar":{"cocktails":"unknown","food":"unknown","type":"other"},"Fern Bar":{"addr":"2041 Broadway Blvd, Kansas City, MO 64108","cocktails":"yes","cocktails_src":"https://fernbarkc.com/kansas-city-fern-bar-menu","food":"no","food_src":"https://fernbarkc.com/kansas-city-fern-bar-menu","lat":39.08765,"lon":-94.58883,"type":"cocktail_bar"},"Funny Bone Comedy Club":{"addr":"7260 NW 87th St, Kansas City, MO 64153","cocktails":"yes","cocktails_src":"https://kc.funnybone.com/menu/","food":"yes","food_src":"https://kc.funnybone.com/menu/","lat":39.25169,"lon":-94.66481,"type":"comedy_club"},"Global Beat Night Club":{"addr":"15015 East US Highway 40, Kansas City, MO 64136","cocktails":"unknown","food":"unknown","type":"club"},"Grinders KC":{"addr":"1826 Locust St, Kansas City, MO 64108","cocktails":"unknown","food":"unknown","lat":39.09119,"lon":-94.57793,"type":"music_venue"},"Hamburger Mary's":{"addr":"3700 Broadway Blvd, #110, Kansas City, MO 64111","cocktails":"yes","cocktails_src":"https://kc.hamburgermarys.com/","food":"yes","food_src":"https://kc.hamburgermarys.com/menu","lat":39.06088,"lon":-94.59105,"type":"restaurant"},"In The Lowest Ferns":{"addr":"1105 Hickory St, Kansas City, MO 64101","cocktails":"yes","cocktails_src":"https://www.exploretock.com/in-the-lowest-ferns-kansas-city","food":"unknown","lat":39.1015,"lon":-94.60131,"type":"lounge"},"Intricacy Nights":{"cocktails":"unknown","food":"unknown","type":"other"},"Kansas City Live!":{"addr":"13th & Grand Blvd, Kansas City, MO 64106","cocktails":"unknown","food":"yes","food_src":"https://powerandlightdistrict.com/eat-and-drink/kc-live","type":"other"},"Knuckleheads":{"addr":"2715 Rochester Ave, Kansas City, MO 64120","cocktails":"unknown","food":"yes","food_src":"https://knuckleheadskc.com/food-at-knux","lat":39.1205,"lon":-94.54865,"type":"music_venue"},"Le Lounge at Hotel No Vacancy":{"addr":"1717 Wyandotte St, Kansas City, MO 64108","cocktails":"yes","cocktails_src":"https://www.mrandmrssmith.com/luxury-hotels/hotel-no-vacancy","food":"unknown","lat":39.09205,"lon":-94.58574,"type":"lounge"},"MOD Gallery & Space":{"addr":"1809 McGee Street, Kansas City, MO 64108","cocktails":"unknown","food":"unknown","lat":39.09129,"lon":-94.57984,"type":"gallery"},"McFadden's Sports Saloon":{"addr":"1330 Grand Blvd, Kansas City, MO 64105","cocktails":"unknown","food":"yes","food_src":"https://powerandlightdistrict.com/Eat-and-Drink/McFaddens","lat":39.09779,"lon":-94.58134,"type":"bar"},"Morton Amphitheater":{"addr":"6150 NW Music Blvd, Riverside, MO 64150","cocktails":"unknown","food":"yes","food_src":"https://specialevents.livenation.com/venues/morton-amphitheater","lat":39.16247,"lon":-94.65233,"type":"arena"},"Mosaic Ultra Lounge":{"addr":"1331 Walnut Street, Kansas City, MO 64105","cocktails":"yes","cocktails_src":"https://www.visitkc.com/listings/mosaic-ultra-lounge/","food":"unknown","lat":39.09788,"lon":-94.58191,"type":"lounge"},"Pizza Bar":{"addr":"1320 Grand Blvd, Kansas City, MO 64105","cocktails":"yes","cocktails_src":"https://powerandlightdistrict.com/eat-and-drink/pizza-bar","food":"yes","food_src":"https://powerandlightdistrict.com/eat-and-drink/pizza-bar","lat":39.09809,"lon":-94.58135,"type":"restaurant"},"Post Coffee Company":{"addr":"3550 Broadway Blvd, Kansas City, MO 64111","cocktails":"unknown","food":"yes","food_src":"https://kansascitymag.com/post-coffee-company-introduces-a-bar-menu-with-a-ruby-jeans-juicery-collab/","lat":39.06263,"lon":-94.59067,"type":"cafe"},"Power & Light District":{"cocktails":"unknown","food":"unknown","type":"other"},"STIMULATE / This Is Ours KC":{"cocktails":"unknown","food":"unknown","type":"other"},"Sandbox KC":{"addr":"509 NW Barry Road, Kansas City, MO 64155","cocktails":"yes","cocktails_src":"https://sandboxsport.com/kansas-city/","food":"yes","food_src":"https://sandboxsport.com/kansas-city/","lat":39.24421,"lon":-94.58817,"type":"other"},"Secret location":{"cocktails":"unknown","food":"unknown","type":"other"},"Sound Bite Social at Warehouse on Broadway":{"addr":"3951 Broadway Blvd, Kansas City, MO 64111","cocktails":"unknown","food":"yes","food_src":"https://app.discotech.me/events/38309678-ric-live-at-sound-bite-at-warehouse-on-broadway","lat":39.0549,"lon":-94.59048,"type":"restaurant"},"T-Mobile Center":{"addr":"1407 Grand Blvd, Kansas City, MO 64106","cocktails":"unknown","food":"yes","food_src":"https://www.t-mobilecenter.com/plan_your_visit/a-to-z-guide","lat":39.0973,"lon":-94.57995,"type":"arena"},"The Bird Comedy Theater":{"addr":"103 W. 19th St, Ste B, Kansas City, MO 64108","cocktails":"unknown","food":"unknown","lat":39.09067,"lon":-94.58549,"type":"comedy_club"},"The Brick":{"addr":"1727 McGee St, Kansas City, MO 64108","cocktails":"yes","cocktails_src":"https://www.thebrickkc.com/thebrickmenu","food":"yes","food_src":"https://www.thebrickkc.com/thebrickmenu","lat":39.09232,"lon":-94.57978,"type":"bar"},"The Laila Lounge":{"addr":"1717 W 9th Street, Kansas City, MO 64101","cocktails":"yes","cocktails_src":"https://www.thepitchkc.com/?p=908891","food":"unknown","lat":39.10419,"lon":-94.60678,"type":"club"},"The Rino":{"addr":"314 Armour Road, North Kansas City, MO 64116","cocktails":"unknown","food":"unknown","lat":39.14212,"lon":-94.57703,"type":"music_venue"},"The Ship":{"addr":"1221 Union Avenue, Kansas City, MO 64101","cocktails":"yes","cocktails_src":"https://www.theshipkc.com/menus","food":"yes","food_src":"https://www.theshipkc.com/menus","lat":39.10235,"lon":-94.59863,"type":"restaurant"},"The Ship, Classic Lounge":{"addr":"1221 Union Avenue, Kansas City, MO 64101","cocktails":"yes","cocktails_src":"https://www.theshipkc.com/menus","food":"yes","food_src":"https://www.theshipkc.com/menus","lat":39.10235,"lon":-94.59863,"type":"lounge"},"The Truman":{"addr":"601 E Truman Rd, Kansas City, MO 64106","cocktails":"unknown","food":"unknown","lat":39.09521,"lon":-94.57614,"type":"music_venue"},"Third Place Lounge":{"addr":"1744 Broadway Blvd, Kansas City, MO 64108","cocktails":"yes","cocktails_src":"https://www.thirdplacekc.com/menus","food":"unknown","lat":39.09122,"lon":-94.58904,"type":"lounge"},"Tin Roof":{"addr":"424 Westport Road, Kansas City, MO 64111","cocktails":"yes","cocktails_src":"https://tinroofkansascity.com/food-drink/","food":"yes","food_src":"https://tinroofkansascity.com/food-drink/","lat":39.05323,"lon":-94.59088,"type":"bar"},"Uptown Theater":{"addr":"3700 Broadway, Kansas City, MO 64111","cocktails":"unknown","food":"no","food_src":"https://www.uptowntheater.com/faq","lat":39.06088,"lon":-94.59105,"type":"music_venue"},"VooDoo at Harrah's":{"addr":"1 Riverboat Drive, North Kansas City, MO 64116","cocktails":"unknown","food":"unknown","lat":39.14225,"lon":-94.54388,"type":"music_venue"},"Warehouse on Broadway":{"addr":"3951 Broadway Blvd, Kansas City, MO 64111","cocktails":"unknown","food":"yes","food_src":"https://app.discotech.me/events/38309678-ric-live-at-sound-bite-at-warehouse-on-broadway","lat":39.0549,"lon":-94.59048,"type":"music_venue"},"miniBar":{"addr":"3810 Broadway Blvd, Kansas City, MO 64111","cocktails":"yes","cocktails_src":"https://cdn.prod.website-files.com/69babc4dfd1e886265d0a112/69babc4dfd1e886265d0a1cf_mB%2BMENU%2BP1_01-2026.pdf","food":"yes","food_src":"https://cdn.prod.website-files.com/69babc4dfd1e886265d0a112/69babc4dfd1e886265d0a1cf_mB%2BMENU%2BP1_01-2026.pdf","lat":39.05761,"lon":-94.59098,"type":"music_venue"},"recordBar":{"addr":"1520 Grand Blvd, Kansas City, MO 64108","cocktails":"unknown","food":"no","food_src":"https://www.therecordbar.com/drinks","lat":39.09502,"lon":-94.58154,"type":"music_venue"}};
+
+</script>
+<script>
+/* Weekender web: what each venue is like, and how busy an event looks.
+   WDATA.VENUES {name:{food,cocktails,type,lat,lon,addr,food_src,cocktails_src}} comes from each venue's own pages
+   (tools/merge_venues.py). An event's .signal {status,quote,interested,count_quote,checked_at,src} comes from its
+   ticket page at the time it was checked. Nothing here is guessed: unknown stays unknown and isn't shown.
+   Filters: Date night (food or cocktails, not a club or arena), Food, Cocktails. Date night also lists watched spots. */
+(()=>{
+'use strict';
+const W=window.W;if(!W||!W.filterBy)return;
+const {esc}=W;
+const V=(window.WDATA&&WDATA.VENUES)||{};
+const SPOTS=(window.WDATA&&WDATA.SPOTS)||[];
+const F={date:false,food:false,drinks:false};
+const vOf=e=>V[e&&e.venue]||null;
+const yes=(v,k)=>!!v&&v[k]==='yes';
+const NOTDATE=new Set(['club','arena']);
+const dateOk=(e,v)=>!!v&&(yes(v,'food')||yes(v,'cocktails'))&&!NOTDATE.has(v.type)&&e.cat!=='Sports';
+window.WEB_VENUES={dateOn:()=>F.date,of:vOf,coords:e=>{const v=vOf(e);return v&&typeof v.lat==='number'&&typeof v.lon==='number'?{lat:v.lat,lon:v.lon}:null}};
+
+W.filterBy(e=>{const v=vOf(e);return (!F.food||yes(v,'food'))&&(!F.drinks||yes(v,'cocktails'))&&(!F.date||dateOk(e,v))});
+W.filterCount(()=>(F.date?1:0)+(F.food?1:0)+(F.drinks?1:0));
+W.onClear(()=>{F.date=F.food=F.drinks=false});
+const any=k=>Object.values(V).some(v=>v&&v[k]==='yes');
+W.hook('filterSections',()=>{if(!any('food')&&!any('cocktails'))return '';
+ const sw=(k,id,l,m)=>`<div class="swrow in"><label for="${id}"><b>${l}</b><span class="meta">${m}</span></label><button id="${id}" class="sw" role="switch" aria-checked="${F[k]}" data-a="vn-f" data-v="${k}" data-k="${id}"></button></div>`;
+ return `<h3 class="lbl">Eat and drink</h3>${sw('date','f-date','Date night','Food or a cocktail menu, not a club. Shows every kind of event.')}${sw('food','f-food','Food','The venue serves food')}${sw('drinks','f-drinks','Cocktails','The venue has a cocktail menu')}<p class="fine">From venues’ own sites and menus, plus a few listings. Places that don’t say aren’t tagged.</p>`});
+W.on('vn-f',el=>{const k=el.dataset.v;if(!(k in F))return;F[k]=!F[k];W.update();if(W.topSheet&&W.topSheet())W.repaintTop()});
+
+/* Date night: the watched spots that serve food or have a cocktail menu, as places to go without an event. */
+const spotV=s=>V[s.n]||null;
+W.hook('discoverSections',()=>{if(!F.date)return '';
+ const L=SPOTS.filter(s=>{const v=spotV(s);return v&&(yes(v,'food')||yes(v,'cocktails'))&&!NOTDATE.has(v.type)});
+ if(!L.length)return '';
+ return `<section class="datebar" aria-labelledby="dn-h"><h2 class="lbl" id="dn-h">Date night spots <span class="meta">${L.length}</span></h2><ul>${L.map(s=>{const v=spotV(s),t=[yes(v,'food')&&'Food',yes(v,'cocktails')&&'Cocktails'].filter(Boolean).join(' · ');
+  return `<li><a href="${esc(s.u)}" target="_blank" rel="noopener" data-k="dn-${esc(s.n)}"><b>${esc(s.n)}</b><span class="meta">${t}${v.addr?' · '+esc(v.addr.split(',')[0]):''}</span></a></li>`}).join('')}</ul></section>`});
+
+/* Crowd signal */
+const SIG={sold_out:'Sold out',low:'Few tickets left'};
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
+const when=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})};
+W.hook('eventRowExtras',e=>{const s=e.signal;if(!s||!SIG[s.status]||W.status(e)==='past')return '';return `<span class="pill sig${s.status==='sold_out'?' out':''}">${SIG[s.status]}</span>`});
+W.hook('eventNotes',e=>{const out=[],s=e.signal,v=vOf(e);
+ if(s&&(SIG[s.status]||s.interested)){const parts=[];
+  if(SIG[s.status])parts.push(`<b>${SIG[s.status]}</b>${s.quote&&s.status==='low'?`: “${esc(s.quote)}”`:''}`);
+  if(typeof s.interested==='number'&&s.interested>0)parts.push(`${esc(s.count_quote||s.interested.toLocaleString()+' interested')}`);
+  out.push(`<p class="vnote">${parts.join(' · ')}<span class="meta"> · checked ${esc(when(s.checked_at))}${s.src?' on '+esc(host(s.src)):''}</span></p>`)}
+ if(v&&(yes(v,'food')||yes(v,'cocktails'))){const t=[yes(v,'food')&&`<a class="lnk" href="${esc(v.food_src||'#')}" target="_blank" rel="noopener">Food</a>`,yes(v,'cocktails')&&`<a class="lnk" href="${esc(v.cocktails_src||'#')}" target="_blank" rel="noopener">Cocktail menu</a>`].filter(Boolean).join(' · ');
+  out.push(`<p class="vnote">${t}<span class="meta"> at ${esc(e.venue)}</span></p>`)}
+ return out.join('')});
+
+const css=document.createElement('style');css.textContent=`.pill.sig{background:var(--brand-soft);color:var(--brand-ink)}.pill.sig.out{background:var(--surface2);color:var(--ink2)}
+.vnote{margin:8px 0 0;font-size:14px;line-height:1.45}
+.datebar{margin:14px 0 0}.datebar ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}.datebar a{display:grid;min-height:44px;align-content:center;color:inherit;text-decoration:none;padding:4px 0}.datebar a:hover b{text-decoration:underline}`;
+document.head.append(css);
+})();
+
+</script>
+<script>
+/* Weekender web: crew features.
+   - Ragers only: Discover shows Nightlife and Day Party unless you ask for everything (saved on this device).
+   - Not our vibe: anyone can hide an event for the whole crew.        groups/<g>/hides/<uid>   {list:[{e,ts}]}
+   - Invites in the app: pick crew members; they see it here, plus a notification if they turned those on.
+                                                                        groups/<g>/invites/<uid> {list:[{id,e,to:[uid],ts}]}
+   - Check-ins: "I'm here" on a plan, by hand or (opt-in, per device) by location while the app is open.
+                                                                        groups/<g>/here/<uid>    {list:[{e,ts,a}]}
+   - Photos and GIFs on an event: one doc each, an inline data URL (the free plan has no file storage, so no video).
+                                                                        groups/<g>/media/<id>    {by,e,t,d,w,h,ts}
+   Each person writes only their own docs (firestore.rules). The notify job tells people about invites, check-ins and photos. */
+(()=>{
+'use strict';
+const W=window.W;if(!W||!W.hook||!W.filterBy)return;
+const {esc,I}=W;
+const RAGE=new Set(['Nightlife','Day Party']);
+const K={vibe:'weekender.web.vibe',auto:'weekender.web.autocheckin',seen:'weekender.web.invseen'};
+const HERE_MS=4*3600e3,NEAR_M=150,MAX_GIF=700*1024,MAX_DOC=880*1000;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let FS=null,ME='',on=false,ALLV=ls.get(K.vibe)==='all',SHOWH=false;
+const HIDES={},INVS={},HERE={},MEDIA={},LOADING=new Set();
+let seen=new Set();try{seen=new Set(JSON.parse(ls.get(K.seen)||'[]'))}catch(e){}
+const live=()=>!!(window.WEB_FS&&W.crewLink&&W.crewLink());
+const nm=u=>u===ME?'You':(window.WEB_FS&&WEB_FS.name(u))||W.who(u).n||'Someone';
+const fst=u=>u===ME?'You':nm(u).split(' ')[0];
+const avOf=(u,sz)=>u===ME&&W.meAv?W.meAv(sz):W.av(u,sz);
+/* Crew members who joined but haven't RSVP'd or chatted yet: live mode doesn't know them, so name them here.
+   Registered after live mode's resolver, which wins for everyone it knows. */
+W.whoResolver(id=>{if(!window.WEB_FS||!ME||id===ME)return null;const n=WEB_FS.name(id);if(!n)return null;
+ const x=WEB_FS.prof?WEB_FS.prof(id)||{}:{},P=W.PAL&&W.PAL.length?W.PAL:['#5B5560'];
+ return {n,h:x.ig?'@'+x.ig:'',c:P[W.hsh(id)%P.length],phone:'',live:true,photo:x.photo||'',about:x.about||'',ig:x.ig||''}});
+const names=us=>{const n=us.map(fst);return n.length<3?n.join(' and '):`${n.slice(0,-1).join(', ')} and ${n[n.length-1]}`};
+const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(36).padStart(2,'0')).join('').slice(0,20);
+const t12=ts=>new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const past=e=>W.status(e)==='past';
+const mineSt=e=>W.S.rsvp[e.id];
+
+/* ---------- sync ---------- */
+async function start(){if(on||!live())return;on=true;
+ try{const r=await WEB_FS.ready();FS=r.root;ME=r.uid;WEB_FS.watchNames&&WEB_FS.watchNames();
+  const grab=(kind,into)=>FS.collection(kind).onSnapshot(s=>{const m={};s.forEach(d=>{const l=d.data()&&d.data().list;if(Array.isArray(l))m[d.id]=l.filter(x=>x&&typeof x==='object'&&typeof x.e==='string')});
+   for(const k in into)delete into[k];Object.assign(into,m);paint()},e=>console.warn('[crew]',kind,e&&e.code));
+  grab('hides',HIDES);grab('invites',INVS);grab('here',HERE);
+  auto();
+ }catch(e){console.warn('[crew] start',e);on=false}}
+let pt=0;function paint(){clearTimeout(pt);pt=setTimeout(()=>{const t=W.topSheet&&W.topSheet();if(t)W.repaintTop();W.update()},60)}
+async function save(kind,list){if(!FS)throw new Error('offline');await FS.collection(kind).doc(ME).set({list,ts:Date.now()})}
+const mine=into=>(into[ME]||[]).slice();
+
+/* ---------- ragers only ---------- */
+const dateOn=()=>!!(window.WEB_VENUES&&WEB_VENUES.dateOn());
+W.filterBy(e=>ALLV||dateOn()||RAGE.has(e.cat)||mineSt(e)==='going'||mineSt(e)==='maybe');
+const offVibe=()=>W.EV.filter(e=>!RAGE.has(e.cat)&&!past(e)&&!hiddenBy(e.id).length).length;
+function setVibe(all){ALLV=all;ls.set(K.vibe,all?'all':'rage');W.update();if(W.topSheet&&W.topSheet())W.repaintTop()}
+
+/* ---------- not our vibe ---------- */
+const hiddenBy=eid=>Object.keys(HIDES).filter(u=>HIDES[u].some(x=>x.e===eid));
+W.filterBy(e=>SHOWH||!hiddenBy(e.id).length||mineSt(e)==='going'||mineSt(e)==='maybe');
+const nHidden=()=>W.EV.filter(e=>!past(e)&&hiddenBy(e.id).length).length;
+async function hide(eid,undo){
+ const l=mine(HIDES).filter(x=>x.e!==eid);if(!undo){l.unshift({e:eid,ts:Date.now()});if(l.length>100)l.length=100}
+ HIDES[ME]=l;paint();
+ try{await save('hides',l);
+  if(!undo){W.closeAll();W.snack('Hidden for the crew. The weekly search skips spots like it.',{l:'Undo',fn:()=>hide(eid,true)})}
+  else W.snack('It’s back on the list')}
+ catch(e){W.snack('Couldn’t save. Check your connection and try again.')}
+}
+
+/* ---------- invites in the app ---------- */
+let INV=null;
+const crew=()=>(window.WEB_FS&&WEB_FS.people?WEB_FS.people():[]).filter(u=>u&&u!==ME);
+const invitedByMe=eid=>new Set(mine(INVS).filter(x=>x.e===eid).flatMap(x=>Array.isArray(x.to)?x.to:[]));
+const incoming=()=>{const out=[];for(const u in INVS){if(u===ME)continue;for(const x of INVS[u])if(Array.isArray(x.to)&&x.to.includes(ME)){const e=W.E(x.e);if(e&&!past(e))out.push({...x,by:u})}}return out.sort((a,b)=>b.ts-a.ts)};
+const fresh=()=>incoming().filter(x=>!seen.has(x.id)&&!mineSt(W.E(x.e)));
+function markSeen(ids){let ch=false;for(const i of ids)if(!seen.has(i)){seen.add(i);ch=true}if(ch){ls.set(K.seen,JSON.stringify([...seen].slice(-300)));W.update()}}
+function openInvite(id){
+ const e=W.E(id);if(!e)return;start();INV={id,sel:new Set()};
+ W.openSheet('cinv:'+id,()=>{
+  const c=W.crewOf(id),inv=invitedByMe(id),ppl=crew().sort((a,b)=>nm(a).localeCompare(nm(b)));
+  const st=u=>c[u]==='going'?'Going':c[u]==='maybe'?'Maybe':inv.has(u)?'Invited':'';
+  const pick=ppl.filter(u=>!st(u)),n=INV.sel.size;
+  const rows=ppl.map(u=>{const s=st(u);return s?`<div class="ck off">${W.av(u)}<span class="nm"><b>${esc(nm(u))}</b><span class="meta">${s}</span></span></div>`
+   :`<label class="ck"><input type="checkbox" data-c="cinv" value="${esc(u)}" data-k="ci-${esc(u)}"${INV.sel.has(u)?' checked':''}><span class="box">${I.check}</span>${W.av(u)}<span class="nm"><b>${esc(nm(u))}</b><span class="meta">On Weekender</span></span></label>`}).join('');
+  const body=ppl.length?`<p class="meta">They see it in Weekender, and get a notification if they turned those on.</p>${pick.length>1?`<button class="linkbtn" data-a="cinv-all" data-k="cia">${n===pick.length?'Clear all':'Select all'}</button>`:''}${rows}`
+   :`<p class="meta">Nobody else in your crew is on Weekender yet. Text them the link and they can RSVP here.</p>`;
+  return {title:'Invite to '+e.title.slice(0,40),body:body+`<button class="btn sec full" data-a="cinv-text" data-id="${id}" data-k="cit">${I.share}Text someone not on Weekender</button>`,
+   foot:pick.length?`<button class="btn pri full" data-a="cinv-send" data-k="cis"${n?'':' disabled'}>${n?`Send ${n} invite${n>1?'s':''}`:'Pick people to invite'}</button>`:''};
+ });
+}
+W.inviteHandler(id=>{if(!live())throw new Error('not live');openInvite(id)});
+W.onChange('cinv',el=>{if(!INV)return;el.checked?INV.sel.add(el.value):INV.sel.delete(el.value);W.repaintTop()});
+W.on('cinv-all',()=>{if(!INV)return;const c=W.crewOf(INV.id),inv=invitedByMe(INV.id),pick=crew().filter(u=>!c[u]&&!inv.has(u));INV.sel=INV.sel.size===pick.length?new Set():new Set(pick);W.repaintTop()});
+W.on('cinv-text',el=>{W.closeTop();W.webInvite(el.dataset.id)});
+W.on('cinv-send',async()=>{if(!INV||!INV.sel.size)return;const to=[...INV.sel].slice(0,30),eid=INV.id;
+ const l=mine(INVS);l.unshift({id:rid(),e:eid,to,ts:Date.now()});if(l.length>50)l.length=50;INVS[ME]=l;
+ try{await save('invites',l);W.closeTop();W.snack(`Invited ${names(to)}. They’ll see it in Weekender.`)}
+ catch(e){INVS[ME]=l.slice(1);W.snack('Couldn’t send. Check your connection and try again.')}});
+
+/* ---------- check-ins ---------- */
+const startMs=e=>W.evStart(e).getTime();
+const canHere=e=>{if(past(e))return false;const s=W.status(e);return s==='live'||startMs(e)-Date.now()<=60*60e3};
+const hereAt=eid=>Object.keys(HERE).filter(u=>HERE[u].some(x=>x.e===eid&&Date.now()-x.ts<HERE_MS));
+const meHere=eid=>(HERE[ME]||[]).some(x=>x.e===eid&&Date.now()-x.ts<HERE_MS);
+async function checkIn(eid,on,auto){
+ const e=W.E(eid);if(!e)return;start();
+ const l=mine(HERE).filter(x=>x.e!==eid&&Date.now()-x.ts<HERE_MS);if(on)l.unshift({e:eid,ts:Date.now(),...(auto?{a:1}:{})});if(l.length>20)l.length=20;
+ HERE[ME]=l;paint();
+ try{await save('here',l);
+  if(on)W.snack(`${auto?'You’re at ':'Checked in at '}${e.title}. Your crew can see it.`,{l:'Undo',fn:()=>checkIn(eid,false)});
+  else W.snack('Checked out')}
+ catch(x){W.snack('Couldn’t save. Check your connection and try again.')}
+}
+/* Automatic: only while the app is open (phones don't give web apps location in the background), only for plans
+   you said Going to, and only your check-in leaves the phone, never the location. */
+let autoT=0,lastFix=0;
+const autoOn=()=>ls.get(K.auto)==='1';
+const dist=(a,b)=>{const R=6371e3,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function candidates(){return W.EV.filter(e=>mineSt(e)==='going'&&!meHere(e.id)&&(W.status(e)==='live'||(startMs(e)-Date.now()<=30*60e3&&startMs(e)>Date.now()-6*3600e3))&&!past(e)&&window.WEB_VENUES&&WEB_VENUES.coords(e))}
+function auto(){
+ clearTimeout(autoT);if(!autoOn()||!FS||document.hidden||!navigator.geolocation)return;
+ const C=candidates();
+ if(C.length&&Date.now()-lastFix>4*60e3){lastFix=Date.now();
+  navigator.geolocation.getCurrentPosition(p=>{const me={lat:p.coords.latitude,lon:p.coords.longitude},acc=p.coords.accuracy||999;if(acc>300)return;
+   const hit=C.map(e=>({e,d:dist(me,WEB_VENUES.coords(e))})).filter(x=>x.d<=Math.max(NEAR_M,acc)).sort((a,b)=>a.d-b.d)[0];
+   if(hit)checkIn(hit.e.id,true,true)},()=>{},{enableHighAccuracy:true,maximumAge:120e3,timeout:20e3});
+ }
+ autoT=setTimeout(auto,5*60e3);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto()});
+function setAuto(v){
+ if(!v){ls.set(K.auto,'0');W.repaintTop();W.update();return}
+ if(!navigator.geolocation){W.snack('This browser can’t share location.');return}
+ navigator.geolocation.getCurrentPosition(()=>{ls.set(K.auto,'1');lastFix=0;W.repaintTop();W.update();W.snack('Auto check-in is on while Weekender is open');auto()},
+  err=>{ls.set(K.auto,'0');W.repaintTop();W.snack(err&&err.code===1?'Location is blocked for Weekender. Allow it in your phone’s settings to use this.':'Couldn’t get your location. Try again outside or with Wi-Fi on.')},{enableHighAccuracy:true,timeout:20e3});
+}
+const hereBody=()=>{const C=W.EV.filter(e=>!past(e)&&window.WEB_VENUES&&WEB_VENUES.coords(e)).length;
+ return `<div class="swrow"><label for="ci-auto"><b>Check me in automatically</b><span class="meta">When you’re at a plan you said Going to</span></label><button id="ci-auto" class="sw" role="switch" aria-checked="${autoOn()}" data-a="ci-auto" data-k="ci-auto"></button></div>
+ <p class="meta">Weekender checks your location every few minutes while it’s open. Your location stays on this phone; your crew only sees “You’re at Casa Madness.” Phones don’t let web apps use location in the background, so open Weekender when you get there.</p>
+ <p class="fine">${C} of this weekend’s events have a mapped venue. You can always tap I’m here on an event instead.</p>`};
+W.youRow({key:'checkin',label:'Check-ins',title:'Check-ins',icon:I.pin,sub:()=>autoOn()?'Automatic while the app is open':'Tap I’m here at a plan',render:hereBody});
+W.on('ci-auto',()=>setAuto(!autoOn()));
+W.on('ci-here',el=>checkIn(el.dataset.id,true));
+W.on('ci-out',el=>checkIn(el.dataset.id,false));
+
+/* ---------- photos and GIFs ---------- */
+async function loadMedia(eid,force){
+ if(!FS||LOADING.has(eid)||(MEDIA[eid]&&!force))return;LOADING.add(eid);
+ try{const s=await FS.collection('media').where('e','==',eid).get();const L=[];s.forEach(d=>{const x=d.data();if(x&&typeof x.d==='string'&&/^data:image\/(jpeg|webp|png|gif);base64,/.test(x.d))L.push({id:d.id,...x})});
+  MEDIA[eid]=L.sort((a,b)=>(b.ts||0)-(a.ts||0))}
+ catch(e){MEDIA[eid]=MEDIA[eid]||[];console.warn('[media]',e&&e.code)}
+ LOADING.delete(eid);const t=W.topSheet&&W.topSheet();if(t&&t.key==='ev:'+eid)W.repaintTop();
+}
+const readAs=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
+async function shrink(f){
+ const url=URL.createObjectURL(f);
+ try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  for(const [max,q] of [[1280,.8],[1024,.7],[800,.6]]){const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);const d=c.toDataURL('image/jpeg',q);if(d.length<=MAX_DOC)return {d,w,h}}
+  throw new Error('too big')}
+ finally{URL.revokeObjectURL(url)}
+}
+let UP='';
+async function addMedia(eid,f){
+ if(!f)return;if(!FS){W.snack('Open your crew link to add photos.');return}
+ if(!/^image\//.test(f.type)){W.snack(/^video\//.test(f.type)?'Videos aren’t supported yet. Photos and GIFs work.':'Pick a photo or a GIF.');return}
+ UP=eid;W.repaintTop();
+ try{let x;
+  if(f.type==='image/gif'){if(f.size>MAX_GIF)throw Object.assign(new Error('gif'),{gif:1});x={d:await readAs(f),w:0,h:0,t:'gif'}}
+  else x={...await shrink(f),t:'photo'};
+  const id=rid(),doc={by:ME,e:eid,t:x.t,d:x.d,w:x.w,h:x.h,ts:Date.now()};
+  await FS.collection('media').doc(id).set(doc);
+  MEDIA[eid]=[{id,...doc},...(MEDIA[eid]||[])];W.snack(x.t==='gif'?'GIF added':'Photo added. Your crew can see it.');
+ }catch(e){W.snack(e&&e.gif?'That GIF is too big. GIFs up to 700 KB fit.':'Couldn’t add that. Try another photo.')}
+ UP='';W.repaintTop();
+}
+W.onChange('ph-file',el=>{const f=el.files&&el.files[0];el.value='';addMedia(el.dataset.id,f)});
+W.on('ph-pick',el=>{const i=document.getElementById('phf-'+el.dataset.id);i&&i.click()});
+W.on('ph-open',el=>{const eid=el.dataset.id,m=(MEDIA[eid]||[]).find(x=>x.id===el.dataset.v);if(!m)return;
+ W.openSheet('ph:'+m.id,()=>({title:(m.t==='gif'?'GIF':'Photo')+' by '+nm(m.by),body:`<img class="phbig" src="${esc(m.d)}" alt="${m.t==='gif'?'GIF':'Photo'} from ${esc(nm(m.by))} at ${esc((W.E(eid)||{}).title||'')}"><p class="meta">${esc(t12(m.ts))}</p>`,
+  foot:m.by===ME?`<button class="btn sec full" data-a="ph-del" data-id="${esc(eid)}" data-v="${esc(m.id)}" data-k="phd">${I.trash}Delete</button>`:''}))});
+W.on('ph-del',async el=>{const eid=el.dataset.id,id=el.dataset.v;try{await FS.collection('media').doc(id).delete();MEDIA[eid]=(MEDIA[eid]||[]).filter(x=>x.id!==id);W.closeTop();W.snack('Deleted');W.repaintTop()}catch(e){W.snack('Couldn’t delete. Try again.')}});
+
+/* ---------- where it shows ---------- */
+W.hook('discoverSections',()=>{
+ if(!live())return '';start();
+ const out=[];
+ for(const x of fresh().slice(0,3)){const e=W.E(x.e);out.push(`<div class="inst cinv"><span class="avs" aria-hidden="true">${W.av(x.by,'sm')}</span><div class="inst-t"><b>${esc(fst(x.by))} invited you</b><span class="meta">${esc(e.title)} · ${esc(W.D(e.date).s)} ${esc(W.tm(e))}</span></div><a class="btn pri sm" href="#event-${esc(e.id)}" data-a="cinv-seen" data-v="${esc(x.id)}" data-k="civ-${esc(x.id)}">View</a><button class="icon-btn ghost" data-a="cinv-x" data-v="${esc(x.id)}" data-k="cix-${esc(x.id)}" aria-label="Dismiss invite to ${esc(e.title)}">${I.close}</button></div>`)}
+ const H=[];for(const u in HERE)for(const x of HERE[u]){const e=W.E(x.e);if(e&&!past(e)&&Date.now()-x.ts<HERE_MS)H.push({u,e,ts:x.ts})}
+ if(H.length)out.push(`<div class="herebar"><h2 class="lbl">Here now</h2><ul>${H.sort((a,b)=>b.ts-a.ts).slice(0,5).map(h=>`<li><a href="#event-${esc(h.e.id)}" data-k="hn-${esc(h.u)}-${esc(h.e.id)}">${avOf(h.u,'sm')}<span><b>${esc(fst(h.u))}</b> ${h.u===ME?'are':'is'} at ${esc(h.e.title)}<span class="meta"> · since ${esc(t12(h.ts))}</span></span></a></li>`).join('')}</ul></div>`);
+ const lines=[];
+ const nv=ALLV?0:offVibe();
+ if(ALLV)lines.push(`Showing everything <button class="linkbtn" data-a="cr-vibe" data-v="rage" data-k="cr-vibe">Ragers only</button>`);
+ else if(nv)lines.push(`Ragers only <button class="linkbtn" data-a="cr-vibe" data-v="all" data-k="cr-vibe">Show ${nv} other event${nv===1?'':'s'}</button>`);
+ const nh=nHidden();
+ if(nh)lines.push(`${nh} not our vibe <button class="linkbtn" data-a="cr-showh" data-k="cr-showh">${SHOWH?'Hide them':'Show'}</button>`);
+ if(lines.length)out.push(`<p class="vibeline">${lines.join('<span aria-hidden="true"> · </span>')}</p>`);
+ return out.join('');
+});
+W.on('cr-vibe',el=>setVibe(el.dataset.v==='all'));
+W.on('cr-showh',()=>{SHOWH=!SHOWH;W.update()});
+W.on('cinv-seen',el=>markSeen([el.dataset.v]));
+W.on('cinv-x',el=>markSeen([el.dataset.v]));
+W.badge&&W.badge('discover',()=>live()?fresh().length:0);
+W.hook('filterSections',()=>`<h3 class="lbl">Vibe</h3><div class="swrow in"><label for="f-rage"><b>Ragers only</b><span class="meta">Nightlife and day parties. Your own plans always show.</span></label><button id="f-rage" class="sw" role="switch" aria-checked="${!ALLV}" data-a="cr-rage" data-k="f-rage"></button></div>`);
+W.on('cr-rage',()=>setVibe(!ALLV));
+W.hook('eventRowExtras',e=>{const h=live()?hereAt(e.id):[];const bits=[];
+ if(h.length)bits.push(`<span class="pill here">${h.length} here now</span>`);
+ if(SHOWH&&hiddenBy(e.id).length)bits.push('<span class="pill">Not our vibe</span>');
+ return bits.join('')});
+W.hook('eventNotes',e=>{if(!live())return '';start();const out=[];
+ const inv=incoming().filter(x=>x.e===e.id);if(inv.length){const ids=inv.map(x=>x.id);setTimeout(()=>markSeen(ids),0);out.push(`<p class="cnote">${I.userPlus}${esc(names([...new Set(inv.map(x=>x.by))]))} invited you</p>`)}
+ const h=hereAt(e.id);if(h.length)out.push(`<p class="cnote here">${I.pin}${h.length===1&&h[0]===ME?'You’re':esc(names(h))+(h.length===1?' is':' are')} here now</p>`);
+ const hb=hiddenBy(e.id);if(hb.length)out.push(`<p class="cnote">${esc(names(hb))} marked this not our vibe</p>`);
+ return out.join('')});
+W.hook('eventActions',e=>{if(!live()||past(e))return '';const b=[];
+ if(canHere(e))b.push(meHere(e.id)?`<button class="btn sec sm" data-a="ci-out" data-id="${esc(e.id)}" data-k="ci-out">${I.check}You’re here</button>`:`<button class="btn sec sm" data-a="ci-here" data-id="${esc(e.id)}" data-k="ci-here">${I.pin}I’m here</button>`);
+ b.push(hiddenBy(e.id).includes(ME)?`<button class="btn sec sm" data-a="cr-unhide" data-id="${esc(e.id)}" data-k="cr-unhide">Bring it back</button>`:`<button class="btn sec sm" data-a="cr-hide" data-id="${esc(e.id)}" data-k="cr-hide">Not our vibe</button>`);
+ return b.join('')});
+W.on('cr-hide',el=>hide(el.dataset.id,false));
+W.on('cr-unhide',el=>hide(el.dataset.id,true));
+W.hook('eventSections',e=>{if(!live())return '';start();
+ if(FS&&!MEDIA[e.id])loadMedia(e.id);
+ const L=MEDIA[e.id],busy=UP===e.id;
+ const grid=!L?'<p class="meta">Loading photos…</p>':L.length?`<ul class="phgrid">${L.slice(0,30).map(m=>`<li><button type="button" class="phb" data-a="ph-open" data-id="${esc(e.id)}" data-v="${esc(m.id)}" data-k="pho-${esc(m.id)}" aria-haspopup="dialog"><img src="${esc(m.d)}" alt="${m.t==='gif'?'GIF':'Photo'} from ${esc(nm(m.by))}" loading="lazy"></button></li>`).join('')}</ul>`:`<p class="meta">${past(e)?'No photos from this one.':'Nobody’s posted yet. Add the first photo or GIF.'}</p>`;
+ return `<section class="card phs" aria-labelledby="ph-h-${esc(e.id)}"><div class="crew-h"><h3 class="lbl" id="ph-h-${esc(e.id)}">Photos${L&&L.length?` <span class="meta">${L.length}</span>`:''}</h3><button class="btn sec sm" data-a="ph-pick" data-id="${esc(e.id)}" data-k="ph-pick"${busy?' disabled':''}>${busy?'Adding…':I.plus+'Photo or GIF'}</button></div>
+ <input id="phf-${esc(e.id)}" type="file" accept="image/*" hidden data-c="ph-file" data-id="${esc(e.id)}" tabindex="-1" aria-hidden="true">${grid}<p class="fine">Only your crew sees these.</p></section>`});
+
+const css=document.createElement('style');css.textContent=`.vibeline{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin:10px 0 0;font-size:14px;color:var(--ink2)}.vibeline .linkbtn{margin-left:4px}
+.cinv .avs{flex:none}
+.herebar{margin:14px 0 0}.herebar ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}.herebar a{display:flex;align-items:center;gap:10px;min-height:44px;color:inherit;text-decoration:none}.herebar a:hover b{text-decoration:underline}
+.pill.here{background:var(--ok-bg);color:var(--ok-ink)}.er-b .pill{margin-top:6px;margin-right:6px;font-size:12px;padding:3px 9px}
+.cnote{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:14px;font-weight:600}.cnote .i{width:18px;height:18px;flex:none}.cnote.here{color:var(--ok-ink)}
+.ck.off{opacity:.75}
+.phgrid{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.phb{display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--surface2);cursor:pointer}.phb img{width:100%;height:100%;object-fit:cover;display:block}
+.phbig{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:12px;background:var(--surface2)}`;
+document.head.append(css);
+W.listen&&W.listen('start',()=>start());
+start();
 })();
 
 </script>

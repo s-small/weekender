@@ -84,12 +84,12 @@ for (const [g, subsDocs] of Object.entries(crews)) {
   try {
     const subs = {};
     for (const [u, d] of Object.entries(subsDocs)) { subs[u] = { ...d, subs: (Array.isArray(d.subs) ? d.subs : []).filter(okSub) }; if (subs[u].subs.length) tally.signedUp++; }
-    const [rsvps, meet, msgs, people] = await Promise.all(['rsvps', 'meet', 'msgs', 'people'].map(k => listKind(g, k)));
+    const [rsvps, meet, msgs, people, invites, here] = await Promise.all(['rsvps', 'meet', 'msgs', 'people', 'invites', 'here'].map(k => listKind(g, k)));
     const key = crypto.createHash('sha256').update('weekender:' + g).digest('hex').slice(0, 32);
     const sdoc = await api('GET', `/notify/${key}`);
     let state = null; try { state = sdoc && sdoc.fields && sdoc.fields.s ? JSON.parse(sdoc.fields.s.stringValue) : null; } catch (e) { state = null; }
 
-    const out = plan({ g, data: { rsvps, meet, msgs, people, subs }, events, state, now, site: SITE });
+    const out = plan({ g, data: { rsvps, meet, msgs, people, invites, here, subs }, events, state, now, site: SITE });
 
     const dead = {};
     for (const n of out.notes) {

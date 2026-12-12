@@ -125,4 +125,52 @@ assert.equal(sam[0].kind, 'meet');
 
 // Someone with no sign-ups never gets anything.
 assert.ok(r.notes.every(n => n.uid === 'sam' || n.uid === 'dev'));
+
+/* Invites in the app and check-ins */
+{
+  let t = KC('3:00 PM');
+  const D = () => ({ ...base(), invites: {}, here: {} });
+  // A state from before invites existed: the first run only snapshots them.
+  let d2 = D(); d2.invites.ari = { list: [{ id: 'i0', e: 'jazz-12', to: ['sam'], ts: t }] };
+  let r2 = plan({ g, data: d2, events, state: { v: 1, at: t, r: {} }, now: t, site });
+  assert.ok(!r2.notes.some(n => n.kind === 'invite'));
+  let s2 = r2.state;
+  assert.deepEqual(s2.inv, ['i0']);
+  // Ari invites Sam and Dev to Late Jazz. Sam hears; Dev has no answer yet but isn't picked twice; Ari never hears.
+  d2 = D(); d2.invites.ari = { list: [{ id: 'i1', e: 'jazz-12', to: ['sam', 'dev', 'dev', 'ari'], ts: t }, { id: 'i0', e: 'jazz-12', to: ['sam'], ts: t }] };
+  r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
+  assert.deepEqual(kinds(r2), ['dev:invite', 'sam:invite']);
+  const inv = r2.notes.find(n => n.uid === 'sam').payload;
+  assert.equal(inv.title, 'Ari invited you to Late Jazz');
+  assert.equal(inv.url, site + '?g=' + g + '#event-jazz-12');
+  s2 = r2.state;
+  // Same again: nothing. An invite to something you already answered: nothing. Invites switched off: nothing.
+  r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
+  assert.equal(r2.notes.length, 0);
+  d2 = D(); d2.invites.ari = { list: [{ id: 'i2', e: 'casa-12', to: ['sam'], ts: t }] };
+  d2.subs.dev.prefs.invite = false; d2.invites.ari.list.push({ id: 'i3', e: 'jazz-12', to: ['dev'], ts: t });
+  r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
+  assert.equal(r2.notes.length, 0);
+  s2 = r2.state;
+  // An invite to an event that ended, or an old invite: nothing.
+  d2 = D(); d2.invites.ari = { list: [{ id: 'i4', e: 'old-05', to: ['sam'], ts: t }, { id: 'i5', e: 'jazz-12', to: ['sam'], ts: t - 3 * 3600e3 }] };
+  r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
+  assert.equal(r2.notes.length, 0);
+  s2 = r2.state;
+
+  // Check-ins: Ari checks in at Casa Madness. Sam is going, so Sam hears. Dev isn't going, so Dev doesn't.
+  d2 = D(); d2.rsvps.dev.r['casa-12'] = 'no'; d2.here.ari = { list: [{ e: 'casa-12', ts: t }] };
+  r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
+  assert.deepEqual(kinds(r2), ['sam:here']);
+  assert.equal(r2.notes[0].payload.title, 'Ari is at Casa Madness');
+  assert.equal(r2.notes[0].payload.body, 'Checked in at Ponak’s');
+  s2 = r2.state;
+  r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
+  assert.equal(r2.notes.length, 0);
+  // Sam's own check-in never comes back to Sam. A check-in an hour old is not news.
+  d2.here.sam = { list: [{ e: 'casa-12', ts: t }] }; d2.here.ari.list.push({ e: 'jazz-12', ts: t - 3600e3 });
+  d2.rsvps.sam.r['jazz-12'] = 'going';
+  r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
+  assert.equal(r2.notes.length, 0);
+}
 console.log('core.mjs: all tests pass');

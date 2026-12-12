@@ -8,8 +8,9 @@ const GHOST_MS = 30 * 60e3;   // a sign-in moves plans to a new account within s
 const FRESH_MS = 2 * 3600e3;  // never announce chat or meet-ups older than this
 const REMIND_MS = 65 * 60e3;  // "starts in 1 hour", with room for a late run
 const TEST_MS = 60 * 60e3;
+const HERE_MS = 45 * 60e3;   // a check-in is news for the first 45 minutes
 const MAX_PER_RUN = 4;
-const ORDER = ['remind', 'meet', 'test', 'msgs', 'going'];
+const ORDER = ['remind', 'invite', 'meet', 'test', 'here', 'msgs', 'going'];
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const firstName = n => String(n || '').trim().split(/\s+/)[0].slice(0, 24) || 'Someone';
@@ -41,7 +42,8 @@ const goingOf = r => Object.keys(r).filter(e => r[e] === 'going');
 
 /**
  * @param g      crew code (only used to build links; never logged)
- * @param data   {rsvps:{uid:{r}}, meet:{uid:{m}}, msgs:{uid:{list}}, people:{uid:{name}}, subs:{uid:{subs,prefs,testAt}}}
+ * @param data   {rsvps:{uid:{r}}, meet:{uid:{m}}, msgs:{uid:{list}}, invites:{uid:{list:[{id,e,to,ts}]}}, here:{uid:{list:[{e,ts}]}},
+ *                people:{uid:{name}}, subs:{uid:{subs,prefs,testAt}}}
  * @param events {eid:{title,venue,date,start}}
  * @param state  what the last run saw, or null for a crew's first run (then only reminders and tests go out)
  */
@@ -110,6 +112,38 @@ export function plan({ g, data, events, state, now, site }) {
       add(to, 'meet', { title: `Meet-up for ${clip(ev(e).title, 50)}`, body: `${name(u)}: ${clip(x.spot, 80)}${at ? ' at ' + at : ''}`, tag: 'meet-' + e, url: link('#event-' + e) });
   }
 
+  /* Invites in the app: only to the people picked, and not if they already answered */
+  const invBase = base || !Array.isArray(S.inv);
+  const prevInv = new Set(S.inv || []);
+  const curInv = [];
+  for (const [u, d] of Object.entries(data.invites || {})) for (const x of ((d && Array.isArray(d.list)) ? d.list : [])) {
+    if (!x || typeof x.id !== 'string' || typeof x.e !== 'string' || !Array.isArray(x.to)) continue;
+    curInv.push(x.id);
+    if (invBase || prevInv.has(x.id) || !(now - (+x.ts || 0) < FRESH_MS) || !ev(x.e) || !upcoming(ev(x.e), now)) continue;
+    for (const to of new Set(x.to)) {
+      if (to === u || !listeners.includes(to) || !wants(to, 'invite')) continue;
+      const st = (curR[to] || {})[x.e];
+      if (st === 'going' || st === 'maybe' || st === 'no') continue;
+      add(to, 'invite', { title: `${name(u)} invited you to ${clip(ev(x.e).title, 50)}`, body: `${when(ev(x.e))} · ${clip(ev(x.e).venue, 40)}. Tap to answer.`, tag: 'inv-' + x.e, url: link('#event-' + x.e) });
+    }
+  }
+
+  /* Check-ins: to people going or maybe to the same event */
+  const hereBase = base || !Array.isArray(S.here);
+  const prevHere = new Set(S.here || []);
+  const curHere = [];
+  for (const [u, d] of Object.entries(data.here || {})) for (const x of ((d && Array.isArray(d.list)) ? d.list : [])) {
+    if (!x || typeof x.e !== 'string' || !(+x.ts > 0)) continue;
+    const k = u + '|' + x.e + '|' + x.ts; curHere.push(k);
+    if (hereBase || prevHere.has(k) || !(now - x.ts < HERE_MS) || !ev(x.e)) continue;
+    for (const to of listeners) {
+      if (to === u || !wants(to, 'here')) continue;
+      const st = (curR[to] || {})[x.e];
+      if (st !== 'going' && st !== 'maybe') continue;
+      add(to, 'here', { title: `${name(u)} is at ${clip(ev(x.e).title, 60)}`, body: `Checked in at ${clip(ev(x.e).venue, 40)}`, tag: 'here-' + x.e, url: link('#event-' + x.e) });
+    }
+  }
+
   /* Starts in 1 hour */
   const sent = new Set((S.remind || []).filter(k => { const e = ev(k.split('|')[1]); return e && upcoming(e, now); }));
   for (const to of listeners) {
@@ -143,5 +177,5 @@ export function plan({ g, data, events, state, now, site }) {
     out.push({ uid: to, kind: 'more', payload: { title: 'More from your crew', body: `${list.length - MAX_PER_RUN + 1} more updates. Open Weekender to see them.`, tag: 'more', url: link('') } });
   }
 
-  return { notes: out, state: { v: 1, at: now, r: curR, ghosts, msgIds: curIds.slice(-3000), meet: curMeet.slice(-1000), remind: [...sent].slice(-1000), test } };
+  return { notes: out, state: { v: 1, at: now, r: curR, ghosts, msgIds: curIds.slice(-3000), meet: curMeet.slice(-1000), inv: curInv.slice(-2000), here: curHere.slice(-500), remind: [...sent].slice(-1000), test } };
 }
