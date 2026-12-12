@@ -3833,11 +3833,12 @@ W.on('ph-del',async el=>{const eid=el.dataset.id,id=el.dataset.v;try{await FS.co
 
 /* ---------- where it shows ---------- */
 W.hook('discoverSections',()=>{
- if(!live())return '';start();
  const out=[];
+ if(live()){start();
  for(const x of fresh().slice(0,3)){const e=W.E(x.e);out.push(`<div class="inst cinv"><span class="avs" aria-hidden="true">${W.av(x.by,'sm')}</span><div class="inst-t"><b>${esc(fst(x.by))} invited you</b><span class="meta">${esc(e.title)} · ${esc(W.D(e.date).s)} ${esc(W.tm(e))}</span></div><a class="btn pri sm" href="#event-${esc(e.id)}" data-a="cinv-seen" data-v="${esc(x.id)}" data-k="civ-${esc(x.id)}">View</a><button class="icon-btn ghost" data-a="cinv-x" data-v="${esc(x.id)}" data-k="cix-${esc(x.id)}" aria-label="Dismiss invite to ${esc(e.title)}">${I.close}</button></div>`)}
  const H=[];for(const u in HERE)for(const x of HERE[u]){const e=W.E(x.e);if(e&&!past(e)&&Date.now()-x.ts<HERE_MS)H.push({u,e,ts:x.ts})}
  if(H.length)out.push(`<div class="herebar"><h2 class="lbl">Here now</h2><ul>${H.sort((a,b)=>b.ts-a.ts).slice(0,5).map(h=>`<li><a href="#event-${esc(h.e.id)}" data-k="hn-${esc(h.u)}-${esc(h.e.id)}">${avOf(h.u,'sm')}<span><b>${esc(fst(h.u))}</b> ${h.u===ME?'are':'is'} at ${esc(h.e.title)}<span class="meta"> · since ${esc(t12(h.ts))}</span></span></a></li>`).join('')}</ul></div>`);
+ }
  const lines=[];
  const nv=ALLV?0:offVibe();
  if(ALLV)lines.push(`Showing everything <button class="linkbtn" data-a="cr-vibe" data-v="rage" data-k="cr-vibe">Ragers only</button>`);
