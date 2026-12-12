@@ -10,7 +10,7 @@ const REMIND_MS = 65 * 60e3;  // "starts in 1 hour", with room for a late run
 const TEST_MS = 60 * 60e3;
 const HERE_MS = 45 * 60e3;   // a check-in is news for the first 45 minutes
 const MAX_PER_RUN = 4;
-const ORDER = ['remind', 'invite', 'meet', 'test', 'here', 'msgs', 'going'];
+const ORDER = ['remind', 'invite', 'meet', 'test', 'here', 'way', 'msgs', 'going'];
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const firstName = n => String(n || '').trim().split(/\s+/)[0].slice(0, 24) || 'Someone';
@@ -18,6 +18,10 @@ export const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim();
 export const mins = t => { const m = /^(\d{1,2})(?::(\d{2}))?\s*([AP])M/i.exec(t || ''); if (!m) return -1; let h = +m[1] % 12; if (/p/i.test(m[3])) h += 12; return h * 60 + (+m[2] || 0); };
 
 /* Minutes the zone is ahead of UTC at time t. */
+/** A clock time in Kansas City, like "10:55 PM". */
+export function clockKC(t) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' }).format(new Date(t)).replace(/[\u202f\u00a0]/g, ' ');
+}
 export function tzOffset(t, tz) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
     .formatToParts(new Date(t)).map(x => [x.type, x.value]));
@@ -128,7 +132,7 @@ export function plan({ g, data, events, state, now, site }) {
     }
   }
 
-  /* Check-ins: to people going or maybe to the same event */
+  /* Check-ins and "On my way" ({s:'way', eta minutes}): to people going or maybe to the same event */
   const hereBase = base || !Array.isArray(S.here);
   const prevHere = new Set(S.here || []);
   const curHere = [];
@@ -140,7 +144,10 @@ export function plan({ g, data, events, state, now, site }) {
       if (to === u || !wants(to, 'here')) continue;
       const st = (curR[to] || {})[x.e];
       if (st !== 'going' && st !== 'maybe') continue;
-      add(to, 'here', { title: `${name(u)} is at ${clip(ev(x.e).title, 60)}`, body: `Checked in at ${clip(ev(x.e).venue, 40)}`, tag: 'here-' + x.e, url: link('#event-' + x.e) });
+      if (x.s === 'way') {
+        const eta = +x.eta > 0 && +x.eta <= 120 ? clockKC(x.ts + x.eta * 60e3) : '';
+        add(to, 'way', { title: `${name(u)} is on the way to ${clip(ev(x.e).title, 50)}`, body: eta ? `About ${eta} at ${clip(ev(x.e).venue, 40)}` : `Heading to ${clip(ev(x.e).venue, 40)}`, tag: 'here-' + x.e + '-' + u, url: link('#event-' + x.e) });
+      } else add(to, 'here', { title: `${name(u)} is at ${clip(ev(x.e).title, 60)}`, body: `Checked in at ${clip(ev(x.e).venue, 40)}`, tag: 'here-' + x.e + '-' + u, url: link('#event-' + x.e) });
     }
   }
 

@@ -3496,7 +3496,7 @@ W.on('inst-hide',()=>{try{localStorage.setItem(HIDE,'1')}catch(e){}W.update();W.
 const W=window.W,FS=window.WEB_FS,CFG=window.WEB_CFG||{};
 if(!W||!W.youRow||!FS||!CFG.vapid)return;
 const {I}=W;
-const TYPES=[['going','Crew going','When someone in your crew marks Going'],['invite','Invites','When someone in your crew invites you to a plan'],['msgs','Chat messages','New messages in your chats'],['meet','Meet-up spots','When someone sets where to meet for a plan you’re going to'],['here','Check-ins','When someone checks in at a plan you’re going to'],['remind','Starts in 1 hour','A heads-up before events you’re going to']];
+const TYPES=[['going','Crew going','When someone in your crew marks Going'],['invite','Invites','When someone in your crew invites you to a plan'],['msgs','Chat messages','New messages in your chats'],['meet','Meet-up spots','When someone sets where to meet for a plan you’re going to'],['here','On the way and here','When someone heads to or checks in at a plan you’re going to'],['remind','Starts in 1 hour','A heads-up before events you’re going to']];
 const DEF={going:true,invite:true,msgs:true,meet:true,here:true,remind:true};
 const NUDGE='weekender.web.notify.nudge';
 const ua=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),PHONE=IOS||/Android/.test(ua);
@@ -3749,18 +3749,37 @@ W.on('cinv-send',async()=>{if(!INV||!INV.sel.size)return;const to=[...INV.sel].s
 
 /* ---------- check-ins ---------- */
 const startMs=e=>W.evStart(e).getTime();
+/* Each entry in here/<uid> is {e,ts} for "I'm here" (a:1 when automatic) or {e,ts,s:'way',eta} for "On my way",
+   eta in minutes. One entry per event: arriving replaces being on the way. */
 const canHere=e=>{if(past(e))return false;const s=W.status(e);return s==='live'||startMs(e)-Date.now()<=60*60e3};
-const hereAt=eid=>Object.keys(HERE).filter(u=>HERE[u].some(x=>x.e===eid&&Date.now()-x.ts<HERE_MS));
-const meHere=eid=>(HERE[ME]||[]).some(x=>x.e===eid&&Date.now()-x.ts<HERE_MS);
-async function checkIn(eid,on,auto){
+const canWay=e=>{if(past(e))return false;const s=W.status(e);return s==='live'||startMs(e)-Date.now()<=3*3600e3};
+const isHere=x=>x.s!=='way'&&Date.now()-x.ts<HERE_MS;
+const etaMs=x=>x.ts+(+x.eta||0)*60e3;
+const isWay=x=>x.s==='way'&&Date.now()<x.ts+(Math.min(+x.eta||30,120)+60)*60e3;
+const hereAt=eid=>Object.keys(HERE).filter(u=>HERE[u].some(x=>x.e===eid&&isHere(x)));
+const wayTo=eid=>Object.keys(HERE).filter(u=>!HERE[u].some(x=>x.e===eid&&isHere(x))&&HERE[u].some(x=>x.e===eid&&isWay(x)));
+const meHere=eid=>(HERE[ME]||[]).some(x=>x.e===eid&&isHere(x));
+const myWay=eid=>(HERE[ME]||[]).find(x=>x.e===eid&&isWay(x));
+const wayTxt=x=>+x.eta?`about ${t12(etaMs(x))}`:`left ${t12(x.ts)}`;
+async function setStatus(eid,entry,msg,undo){
  const e=W.E(eid);if(!e)return;start();
- const l=mine(HERE).filter(x=>x.e!==eid&&Date.now()-x.ts<HERE_MS);if(on)l.unshift({e:eid,ts:Date.now(),...(auto?{a:1}:{})});if(l.length>20)l.length=20;
+ const prev=mine(HERE).find(x=>x.e===eid&&(isHere(x)||isWay(x)));
+ const l=mine(HERE).filter(x=>x.e!==eid&&(isHere(x)||isWay(x)));if(entry)l.unshift({e:eid,ts:Date.now(),...entry});if(l.length>20)l.length=20;
  HERE[ME]=l;paint();
- try{await save('here',l);
-  if(on)W.snack(`${auto?'You’re at ':'Checked in at '}${e.title}. Your crew can see it.`,{l:'Undo',fn:()=>checkIn(eid,false)});
-  else W.snack('Checked out')}
+ try{await save('here',l);if(msg)W.snack(msg,undo?{l:'Undo',fn:()=>setStatus(eid,prev?(({e,ts,...r})=>r)(prev):null,prev?'':'Cleared')}:undefined)}
  catch(x){W.snack('Couldn’t save. Check your connection and try again.')}
 }
+function checkIn(eid,on,auto){const e=W.E(eid);if(!e)return;
+ return setStatus(eid,on?(auto?{a:1}:{}):null,on?`${auto?'You’re at ':'Checked in at '}${e.title}. Your crew can see it.`:'Checked out',on)}
+function openWay(eid){const e=W.E(eid);if(!e)return;start();
+ W.openSheet('way:'+eid,()=>{const w=myWay(eid);
+  return {title:'On my way',body:`<p class="meta">Tell the crew when to expect you at ${esc(e.title)}. Nothing tracks your location.</p><h3 class="lbl">I’ll be there in</h3><div class="chips wrap" role="group" aria-label="Arriving in">${[[10,'10 min'],[20,'20 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour'],[0,'Not sure']].map(([m,l])=>`<button class="chip" data-a="way-go" data-id="${esc(eid)}" data-v="${m}" data-k="way-${m}" aria-pressed="${!!w&&(+w.eta||0)===m}">${l}</button>`).join('')}</div>${w?`<p class="fine">Right now your crew sees you on the way, ${esc(wayTxt(w))}. Pick a new time to change it.</p>`:''}`,
+   foot:w?`<button class="btn sec full" data-a="way-stop" data-id="${esc(eid)}" data-k="way-stop">Not going anymore</button>`:''}})}
+W.on('way-open',el=>openWay(el.dataset.id));
+W.on('way-go',el=>{const eid=el.dataset.id,m=Math.max(0,Math.min(120,+el.dataset.v||0)),e=W.E(eid);W.closeTop();
+ setStatus(eid,{s:'way',...(m?{eta:m}:{})},`Your crew knows you’re on the way${m?`, about ${t12(Date.now()+m*60e3)}`:''}.`,true);
+ if(autoOn())setTimeout(auto,1000)});
+W.on('way-stop',el=>{W.closeTop();setStatus(el.dataset.id,null,'Cleared. Your crew won’t see you on the way.')});
 /* Automatic: only while the app is open (phones don't give web apps location in the background), only for plans
    you said Going to, and only your check-in leaves the phone, never the location. */
 let autoT=0,lastFix=0;
@@ -3787,7 +3806,7 @@ function setAuto(v){
 const hereBody=()=>{const C=W.EV.filter(e=>!past(e)&&window.WEB_VENUES&&WEB_VENUES.coords(e)).length;
  return `<div class="swrow"><label for="ci-auto"><b>Check me in automatically</b><span class="meta">When you’re at a plan you said Going to</span></label><button id="ci-auto" class="sw" role="switch" aria-checked="${autoOn()}" data-a="ci-auto" data-k="ci-auto"></button></div>
  <p class="meta">Weekender checks your location every few minutes while it’s open. Your location stays on this phone; your crew only sees “You’re at Casa Madness.” Phones don’t let web apps use location in the background, so open Weekender when you get there.</p>
- <p class="fine">${C} of this weekend’s events have a mapped venue. You can always tap I’m here on an event instead.</p>`};
+ <p class="fine">${C} of this weekend’s events have a mapped venue. You can always tap I’m here on an event instead. Heading out? Tap On my way so the crew knows when to expect you.</p>`};
 W.youRow({key:'checkin',label:'Check-ins',title:'Check-ins',icon:I.pin,sub:()=>autoOn()?'Automatic while the app is open':'Tap I’m here at a plan',render:hereBody});
 W.on('ci-auto',()=>setAuto(!autoOn()));
 W.on('ci-here',el=>checkIn(el.dataset.id,true));
@@ -3836,8 +3855,9 @@ W.hook('discoverSections',()=>{
  const out=[];
  if(live()){start();
  for(const x of fresh().slice(0,3)){const e=W.E(x.e);out.push(`<div class="inst cinv"><span class="avs" aria-hidden="true">${W.av(x.by,'sm')}</span><div class="inst-t"><b>${esc(fst(x.by))} invited you</b><span class="meta">${esc(e.title)} · ${esc(W.D(e.date).s)} ${esc(W.tm(e))}</span></div><a class="btn pri sm" href="#event-${esc(e.id)}" data-a="cinv-seen" data-v="${esc(x.id)}" data-k="civ-${esc(x.id)}">View</a><button class="icon-btn ghost" data-a="cinv-x" data-v="${esc(x.id)}" data-k="cix-${esc(x.id)}" aria-label="Dismiss invite to ${esc(e.title)}">${I.close}</button></div>`)}
- const H=[];for(const u in HERE)for(const x of HERE[u]){const e=W.E(x.e);if(e&&!past(e)&&Date.now()-x.ts<HERE_MS)H.push({u,e,ts:x.ts})}
- if(H.length)out.push(`<div class="herebar"><h2 class="lbl">Here now</h2><ul>${H.sort((a,b)=>b.ts-a.ts).slice(0,5).map(h=>`<li><a href="#event-${esc(h.e.id)}" data-k="hn-${esc(h.u)}-${esc(h.e.id)}">${avOf(h.u,'sm')}<span><b>${esc(fst(h.u))}</b> ${h.u===ME?'are':'is'} at ${esc(h.e.title)}<span class="meta"> · since ${esc(t12(h.ts))}</span></span></a></li>`).join('')}</ul></div>`);
+ const H=[];for(const u in HERE)for(const x of HERE[u]){const e=W.E(x.e);if(!e||past(e))continue;if(isHere(x))H.push({u,e,x,here:1});else if(isWay(x)&&!hereAt(e.id).includes(u))H.push({u,e,x,here:0})}
+ const line=h=>`<b>${esc(fst(h.u))}</b> ${h.u===ME?'are':'is'} ${h.here?'at':'on the way to'} ${esc(h.e.title)}<span class="meta"> · ${esc(h.here?'since '+t12(h.x.ts):wayTxt(h.x))}</span>`;
+ if(H.length)out.push(`<div class="herebar"><h2 class="lbl">Crew out now</h2><ul>${H.sort((a,b)=>b.here-a.here||b.x.ts-a.x.ts).slice(0,6).map(h=>`<li><a href="#event-${esc(h.e.id)}" data-k="hn-${esc(h.u)}-${esc(h.e.id)}">${avOf(h.u,'sm')}<span>${line(h)}</span></a></li>`).join('')}</ul></div>`);
  }
  const lines=[];
  const nv=ALLV?0:offVibe();
@@ -3855,19 +3875,27 @@ W.on('cinv-x',el=>markSeen([el.dataset.v]));
 W.badge&&W.badge('discover',()=>live()?fresh().length:0);
 W.hook('filterSections',()=>`<h3 class="lbl">Vibe</h3><div class="swrow in"><label for="f-rage"><b>Ragers only</b><span class="meta">Nightlife and day parties. Your own plans always show.</span></label><button id="f-rage" class="sw" role="switch" aria-checked="${!ALLV}" data-a="cr-rage" data-k="f-rage"></button></div>`);
 W.on('cr-rage',()=>setVibe(!ALLV));
-W.hook('eventRowExtras',e=>{const h=live()?hereAt(e.id):[];const bits=[];
+W.hook('eventRowExtras',e=>{const h=live()?hereAt(e.id):[],w=live()?wayTo(e.id):[];const bits=[];
  if(h.length)bits.push(`<span class="pill here">${h.length} here now</span>`);
+ if(w.length)bits.push(`<span class="pill">${w.length} on the way</span>`);
  if(SHOWH&&hiddenBy(e.id).length)bits.push('<span class="pill">Not our vibe</span>');
  return bits.join('')});
 W.hook('eventNotes',e=>{if(!live())return '';start();const out=[];
  const inv=incoming().filter(x=>x.e===e.id);if(inv.length){const ids=inv.map(x=>x.id);setTimeout(()=>markSeen(ids),0);out.push(`<p class="cnote">${I.userPlus}${esc(names([...new Set(inv.map(x=>x.by))]))} invited you</p>`)}
  const h=hereAt(e.id);if(h.length)out.push(`<p class="cnote here">${I.pin}${h.length===1&&h[0]===ME?'You’re':esc(names(h))+(h.length===1?' is':' are')} here now</p>`);
+ for(const u of wayTo(e.id).slice(0,4)){const x=HERE[u].find(y=>y.e===e.id&&isWay(y));out.push(`<p class="cnote">${I.clock}${u===ME?'You’re':esc(fst(u))+' is'} on the way · ${esc(wayTxt(x))}</p>`)}
  const hb=hiddenBy(e.id);if(hb.length)out.push(`<p class="cnote">${esc(names(hb))} marked this not our vibe</p>`);
  return out.join('')});
 W.hook('eventActions',e=>{if(!live()||past(e))return '';const b=[];
- if(canHere(e))b.push(meHere(e.id)?`<button class="btn sec sm" data-a="ci-out" data-id="${esc(e.id)}" data-k="ci-out">${I.check}You’re here</button>`:`<button class="btn sec sm" data-a="ci-here" data-id="${esc(e.id)}" data-k="ci-here">${I.pin}I’m here</button>`);
+ b.push(goBtns(e));
  b.push(hiddenBy(e.id).includes(ME)?`<button class="btn sec sm" data-a="cr-unhide" data-id="${esc(e.id)}" data-k="cr-unhide">Bring it back</button>`:`<button class="btn sec sm" data-a="cr-hide" data-id="${esc(e.id)}" data-k="cr-hide">Not our vibe</button>`);
  return b.join('')});
+function goBtns(e){if(!live()||past(e))return '';const b=[];
+ if(meHere(e.id))return `<button class="btn sec sm" data-a="ci-out" data-id="${esc(e.id)}" data-k="ci-out">${I.check}You’re here</button>`;
+ if(canWay(e)){const w=myWay(e.id);b.push(w?`<button class="btn sec sm" data-a="way-open" data-id="${esc(e.id)}" data-k="way-open" aria-haspopup="dialog">${I.clock}On the way · ${esc(+w.eta?t12(etaMs(w)):'now')}</button>`:`<button class="btn sec sm" data-a="way-open" data-id="${esc(e.id)}" data-k="way-open" aria-haspopup="dialog">${I.clock}On my way</button>`)}
+ if(canHere(e))b.push(`<button class="btn sec sm" data-a="ci-here" data-id="${esc(e.id)}" data-k="ci-here">${I.pin}I’m here</button>`);
+ return b.join('')}
+W.hook('planActions',e=>goBtns(e));
 W.on('cr-hide',el=>hide(el.dataset.id,false));
 W.on('cr-unhide',el=>hide(el.dataset.id,true));
 W.hook('eventSections',e=>{if(!live())return '';start();

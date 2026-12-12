@@ -172,5 +172,25 @@ assert.ok(r.notes.every(n => n.uid === 'sam' || n.uid === 'dev'));
   d2.rsvps.sam.r['jazz-12'] = 'going';
   r2 = plan({ g, data: d2, events, state: s2, now: t += 60e3, site });
   assert.equal(r2.notes.length, 0);
+  s2 = r2.state;
+
+  // On my way: Dev heads to Casa Madness, there in 20 minutes. Sam (going) hears with a Kansas City clock time.
+  d2.rsvps.dev.r['casa-12'] = 'going';
+  const left = KC('8:40 PM');
+  d2.here.dev = { list: [{ e: 'casa-12', ts: left, s: 'way', eta: 20 }] };
+  const wk = r => kinds(r).filter(k => /:(way|here)$/.test(k));
+  r2 = plan({ g, data: d2, events, state: s2, now: left + 60e3, site });
+  assert.deepEqual(wk(r2), ['sam:way']);
+  const way = r2.notes.find(n => n.kind === 'way').payload;
+  assert.equal(way.title, 'Dev is on the way to Casa Madness');
+  assert.equal(way.body, 'About 9:00 PM at Ponak’s');
+  s2 = r2.state;
+  // Then Dev arrives: that's news too. No ETA: "Heading to".
+  d2.here.dev = { list: [{ e: 'casa-12', ts: left + 15 * 60e3 }], ts: 1 };
+  d2.here.ari = { list: [{ e: 'casa-12', ts: left + 15 * 60e3, s: 'way' }] };
+  r2 = plan({ g, data: d2, events, state: s2, now: left + 16 * 60e3, site });
+  assert.deepEqual(wk(r2), ['dev:way', 'sam:here', 'sam:way']);
+  assert.equal(r2.notes.find(n => n.kind === 'here').payload.title, 'Dev is at Casa Madness');
+  assert.equal(r2.notes.find(n => n.uid === 'sam' && n.kind === 'way').payload.body, 'Heading to Ponak’s');
 }
 console.log('core.mjs: all tests pass');
