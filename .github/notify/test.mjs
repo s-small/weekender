@@ -192,5 +192,10 @@ assert.ok(r.notes.every(n => n.uid === 'sam' || n.uid === 'dev'));
   assert.deepEqual(wk(r2), ['dev:way', 'sam:here', 'sam:way']);
   assert.equal(r2.notes.find(n => n.kind === 'here').payload.title, 'Dev is at Casa Madness');
   assert.equal(r2.notes.find(n => n.uid === 'sam' && n.kind === 'way').payload.body, 'Heading to Ponak’s');
+  // "Made it home" shows in the app only: no notification.
+  s2 = r2.state;
+  d2.here.dev = { list: [{ e: 'casa-12', ts: left + 17 * 60e3, s: 'home' }, { e: 'casa-12', ts: left + 15 * 60e3 }] };
+  r2 = plan({ g, data: d2, events, state: s2, now: left + 18 * 60e3, site });
+  assert.deepEqual(wk(r2), []);
 }
 console.log('core.mjs: all tests pass');

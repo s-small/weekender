@@ -139,7 +139,7 @@ export function plan({ g, data, events, state, now, site }) {
   for (const [u, d] of Object.entries(data.here || {})) for (const x of ((d && Array.isArray(d.list)) ? d.list : [])) {
     if (!x || typeof x.e !== 'string' || !(+x.ts > 0)) continue;
     const k = u + '|' + x.e + '|' + x.ts; curHere.push(k);
-    if (hereBase || prevHere.has(k) || !(now - x.ts < HERE_MS) || !ev(x.e)) continue;
+    if (hereBase || prevHere.has(k) || !(now - x.ts < HERE_MS) || !ev(x.e) || x.s === 'home') continue; // "Made it home" shows in the app only
     for (const to of listeners) {
       if (to === u || !wants(to, 'here')) continue;
       const st = (curR[to] || {})[x.e];

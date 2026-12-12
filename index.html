@@ -303,6 +303,7 @@ mask:radial-gradient(circle 11px at calc(100% - var(--n)) 0,#0000 97%,#000) top/
 .stub .sd{background:var(--c);color:#fff;border-left:2px dashed rgb(255 255 255/.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 8px;text-align:center}
 .stub .sd b{font:700 38px/1 var(--fd)}
 .stub .sd span{font-size:13px;font-weight:700}
+.stub .sdw .linkbtn{color:#fff;font-size:13px;font-weight:700;text-decoration:underline;min-height:32px;padding:4px 6px}
 .qr{width:46px;height:46px;border-radius:4px}
 .owed{list-style:none;margin:10px 0 0;padding:6px 0 0;border-top:1px dashed var(--line)}
 .owed li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
@@ -726,7 +727,7 @@ button.yrow{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 .chm{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:44px;margin:-6px 0 -8px;padding:0 6px;border:0;border-radius:calc(var(--r)*.6);background:none;color:var(--ink2);font:600 13px/1.2 var(--f);cursor:pointer}
 .chm .avs{flex:none}
 .chm .av.sm{width:22px;height:22px;font-size:9px}
-.chm .av.me.sm{font-size:7px}
+.chm .av.me.sm{font-size:0}
 .chmn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chm svg.i{width:14px;height:14px}
 @media(hover:hover){.chm:hover{color:var(--ink)}}
@@ -1508,7 +1509,20 @@ const KCF=(()=>{try{return new Intl.DateTimeFormat('en-US',{timeZone:'America/Ch
 const kcWall=d=>{if(!KCF)return d;try{const p={};KCF.formatToParts(d).forEach(x=>{p[x.type]=x.value});return new Date(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute,+p.second)}catch(e){return d}};
 const now=()=>CLOCKS[S.clock]?new Date(CLOCKS[S.clock][0].getTime()):kcWall(new Date());
 const evStart=e=>{const [y,m,d]=e.date.split('-').map(Number);const t=mins(e.start);return t<0?new Date(y,m-1,d,10,0):new Date(y,m-1,d,Math.floor(t/60),t%60)};
-const evEnd=e=>{const s=evStart(e);if(mins(e.start)<0){const x=new Date(s);x.setHours(22,0,0,0);return x}return new Date(s.getTime()+3*3600e3)};
+/* When an event ends: its own end time if the data has one, else the last "to 1 AM" / "until 2 AM" / "to close" in its
+   description (skipping "free entry until 11"), else 3 hours, or 1:30 AM for nights out. Nightlife runs past midnight. */
+const ENDRX=/(free|ladies|entry|happy hour|specials?)[^.]{0,30}$/i;
+const endMins=e=>{if(e._em!==undefined)return e._em;let best=-1;const st=mins(e.start);
+ if(e.end&&mins(e.end)>=0)best=mins(e.end);
+ else{const txt=String(e.blurb||'');const rx=/\b(?:to|until|til|till)\s+(close|noon|midnight|(\d{1,2})(?::(\d\d))?\s*([ap])\.?\s?m\b)/gi;let m;
+  while((m=rx.exec(txt))){if(ENDRX.test(txt.slice(Math.max(0,m.index-40),m.index)))continue;const w=m[1].toLowerCase();
+   let t=w==='close'?26*60:w==='noon'?720:w==='midnight'?1440:((+m[2]%12)+(m[4].toLowerCase()==='p'?12:0))*60+(+m[3]||0);
+   if(st>=0&&t<=st)t+=1440;if(st>=0&&t-st>14*60)continue;if(t>best)best=t}}
+ if(best>=0&&st>=0&&best<=st)best+=1440;
+ return e._em=best};
+const evEnd=e=>{const s=evStart(e),st=mins(e.start);if(st<0){const x=new Date(s);x.setHours(22,0,0,0);return x}
+ const em=endMins(e);if(em>=0)return new Date(s.getTime()+(em-st)*60e3);
+ const d=st>=19*60?Math.max(180,25.5*60-st):180;return new Date(s.getTime()+d*60e3)};
 const status=e=>{const n=now();return evEnd(e)<n?'past':evStart(e)<=n?'live':'upcoming'};
 
 /* ---------- people ---------- */
@@ -1533,7 +1547,7 @@ const short=v=>{const s=String(v).split(',')[0],i=s.indexOf('(');return i>0&&s.i
 function priceTxt(e){if(e.free)return 'Free';if(e.price_min==null)return e.ticketed?'Tickets on seller site':'See listing';const lo=money(e.price_min);if(e.door)return lo+' cover';if(e.price_max!=null&&e.price_max>e.price_min)return lo+'–'+money(e.price_max);return e.price_max==null?'From '+lo:lo}
 const ST={going:[I.check,'Going'],maybe:[I.q,'Maybe'],no:[I.close,"Can't go"],invited:[I.clock,'Invited']};
 const stPill=s=>ST[s]?`<span class="st ${s}">${ST[s][0]}${ST[s][1]}</span>`:'';
-const myPlans=()=>EV.filter(e=>S.rsvp[e.id]==='going'||S.rsvp[e.id]==='maybe'||tix(e.id).length);
+const myPlans=()=>EV.filter(e=>S.rsvp[e.id]==='going'||S.rsvp[e.id]==='maybe'||(tix(e.id).length&&S.rsvp[e.id]!=='no'));
 function busy(f){const g=EV.filter(e=>crewOf(e.id)[f]==='going'&&status(e)!=='past');return g.length?`Going to ${g[0].title} · ${D(g[0].date).s}${g.length>1?` +${g.length-1} more`:''}`:''}
 
 /* ---------- art ---------- */
@@ -1644,14 +1658,21 @@ function qr(id,cls='qr'){let r='';const fin=(x,y)=>(x<2&&y<2)||(x>4&&y<2)||(x<2&
 function owedList(t){return t.split&&t.people.length?`<ul class="owed" aria-label="Paying you back">${t.people.map(f=>`<li><span class="nm">${av(f,'sm')}${esc(first(f))}</span>${t.paid[f]?`<button class="linkbtn" data-a="paid" data-t="${t.id}" data-f="${esc(f)}" data-k="pd-${t.id}-${esc(f)}" aria-label="${esc(first(f))} paid. Undo"><span class="pill ok">${I.check}Paid ${money(t.per)}</span></button>`:`<button class="linkbtn" data-a="paid" data-t="${t.id}" data-f="${esc(f)}" data-k="pd-${t.id}-${esc(f)}">Mark ${money(t.per)} paid</button>`}</li>`).join('')}</ul>`:''}
 function stub(t){
  const e=E(t.eid);if(!e)return '';
- return `<article class="stubw"><div class="stub" style="--c:${catColor(e)}"><div class="mn"><p class="meta">${D(e.date).l} · ${esc(tm(e))} ${liveTag(e)}</p><h3><a href="#event-${e.id}" data-k="tk-${t.id}">${esc(e.title)}</a></h3><p class="meta">${esc(short(e.venue))}</p><p class="meta">${t.qty} × ${esc(t.tier)} · ${money(t.total)} total</p>${owedList(t)}</div>${WEB?(()=>{const u=okUrl(e.ticket_url)||okUrl(e.source_url);return `<div class="sd sdw">${u?`<a class="lnk" href="${esc(u)}" target="_blank" rel="noopener" data-k="tko-${t.id}">Tickets on ${esc(host(u))}</a>`:'<span class="meta">Bought at the venue</span>'}</div>`})():`<button class="sd" data-a="ticket" data-t="${t.id}" data-k="tkd-${t.id}" aria-label="Show ${t.qty} ticket${t.qty>1?'s':''} for ${esc(e.title)}">${qr(t.id)}<b>${t.qty}</b><span>admit · show</span></button>`}</div></article>`;
+ return `<article class="stubw"><div class="stub" style="--c:${catColor(e)}"><div class="mn"><p class="meta">${D(e.date).l} · ${esc(tm(e))} ${liveTag(e)}</p><h3><a href="#event-${e.id}" data-k="tk-${t.id}">${esc(e.title)}</a></h3><p class="meta">${esc(short(e.venue))}</p><p class="meta">${t.qty} × ${esc(t.tier)} · ${money(t.total)} total</p>${owedList(t)}</div>${WEB?(()=>{const u=okUrl(e.ticket_url)||okUrl(e.source_url);return `<div class="sd sdw">${u?`<a class="lnk" href="${esc(u)}" target="_blank" rel="noopener" data-k="tko-${t.id}">Tickets on ${esc(host(u))}</a>`:'<span class="meta">Bought at the venue</span>'}<button type="button" class="linkbtn" data-a="ticket" data-t="${t.id}" data-k="tkm-${t.id}" aria-label="Manage tickets for ${esc(e.title)}">Manage</button></div>`})():`<button class="sd" data-a="ticket" data-t="${t.id}" data-k="tkd-${t.id}" aria-label="Show ${t.qty} ticket${t.qty>1?'s':''} for ${esc(e.title)}">${qr(t.id)}<b>${t.qty}</b><span>admit · show</span></button>`}</div></article>`;
 }
 function vTickets(){
  const T=[...S.tickets].sort((a,b)=>{const x=E(a.eid),y=E(b.eid);return (x?x.date:'').localeCompare(y?y.date:'')||mins(x&&x.start)-mins(y&&y.start)});
  return `<header class="top"><div><h1>Plans</h1><p class="sub">${T.length?(WEB?'Tickets you logged and who owes you':'Tap a stub to show it at the door'):'No tickets yet'}</p></div></header>${plansToggle('tickets')}`+(T.length?`<h2 class="sr">Your tickets</h2><div class="stubs">${T.map(stub).join('')}</div>${WEB?'<p class="fine">Your real tickets are in the seller\'s app or email. This tracks who is going and who has paid you back.</p>':'<p class="fine">Prototype tickets. Nothing here gets you in the door yet.</p>'}`:`<div class="empty">${stubArt()}<h2>No tickets yet</h2><p>${WEB?'Buy for your crew from any plan and log it here to track who has paid you back.':'Buy for your whole crew from any plan and everyone\'s tickets live here, with who has paid you back.'}</p><a class="btn pri" href="#plans">Go to plans</a></div>`);
 }
 function frow(f,right,line,tap=true){return `<div class="frow">${tap?`<button class="fbtn" data-a="friend" data-f="${esc(f)}" data-k="fr-${esc(f)}">`:'<div class="fbtn">'}${av(f)}<span class="nm"><b>${esc(who(f).n)}</b><span class="meta">${esc(line)}</span></span>${tap?'</button>':'</div>'}${right||''}</div>`}
+/* In a live crew, Friends is the crew: everyone with the link who joined. */
+const liveCrew=()=>{const L=window.W&&W.live;return L&&L.status&&L.status()==='live'?L.people():null};
+function vCrew(ids){
+ return `<div class="narrow"><header class="top"><div><a class="lnk" href="#you" data-k="bk-you">${PLAT==='android'?I.back:I.chevL}You</a><h1>Your crew</h1><p class="sub">${ids.length?`You and ${ids.length} ${ids.length===1?'other':'others'} with your crew link`:'Just you so far'}</p></div><button class="btn pri sm" data-a="addf" data-k="addf">${I.userPlus}Invite</button></header>
+ ${ids.length?`<h2 class="dayh">In your crew <span>${ids.length+1}</span></h2><div class="frow"><div class="fbtn">${meAv()}<span class="nm"><b>You</b><span class="meta">${esc((()=>{const n=st=>EV.filter(e=>S.rsvp[e.id]===st&&status(e)!=='past').length,g=n('going'),m=n('maybe');return [g&&`Going to ${g} plan${g>1?'s':''}`,m&&`Maybe on ${m}`].filter(Boolean).join(' · ')||'No RSVPs yet'})())}</span></span></div></div>${ids.map(f=>frow(f,'',W.live.summary?W.live.summary(f):'')).join('')}`
+  :`<div class="empty"><h3>Nobody else has joined yet</h3><p>Send your crew link. People show up here once they open it and sign in.</p><button class="btn pri" data-a="addf" data-k="addf2">${I.userPlus}Invite someone</button></div>`}</div>`}
 function vFriends(){
+ const LC=liveCrew();if(LC)return vCrew(LC.sort((a,b)=>who(a).n.localeCompare(who(b).n)));
  const pend=S.added.filter(a=>a.pending),fl=S.friends;
  return `<div class="narrow"><header class="top"><div><a class="lnk" href="#you" data-k="bk-you">${PLAT==='android'?I.back:I.chevL}You</a><h1>Friends</h1><p class="sub">${fl.length} on Weekender</p></div><button class="btn pri sm" data-a="addf" data-k="addf">${I.userPlus}Add</button></header>
  ${S.requests.length?`<h2 class="dayh">Requests <span>${S.requests.length}</span></h2>${S.requests.map(f=>frow(f,`<div class="fa"><button class="btn pri sm" data-a="acc" data-f="${esc(f)}" data-k="acc-${esc(f)}" aria-label="Accept ${esc(who(f).n)}">Accept</button><button class="btn sec sm" data-a="dec" data-f="${esc(f)}" data-k="dec-${esc(f)}" aria-label="Decline ${esc(who(f).n)}">Decline</button></div>`,`${who(f).h} wants to make plans with you`,false)).join('')}`:''}
@@ -1674,14 +1695,14 @@ function vYou(){
  const brow=(a,v,icon,label,sub,k,n)=>`<button class="yrow" data-a="${a}" data-v="${esc(v)}" data-k="${k}" aria-haspopup="dialog"><span class="yi">${icon}</span><span class="nm"><b>${esc(label)}</b><span class="meta">${esc(sub)}</span></span>${n?`<span class="ycount">${n>9?'9+':n}<span class="sr"> new</span></span>`:''}${I.chevR}</button>`;
  const xr=YROWS.map(r=>{let sub='',n=0;try{sub=typeof r.sub==='function'?r.sub():(r.sub||'')}catch(e){console.error('[W youRow]',r.key,e)}try{n=r.badge?+r.badge()||0:0}catch(e){}return brow('yrow',r.key,r.icon||I.users,r.label,sub,'yr-'+r.key,n)}).join('');
  return `<div class="narrow"><header class="top"><div><h1>You</h1><p class="sub">${up} plan${up===1?'':'s'} coming up · ${S.friends.length} friends${spent?` · ${money(spent)} on tickets`:''}</p></div></header>
- <div class="ylist">${row('#friends',I.users,'Friends',`${S.friends.length} friends${S.requests.length?` · ${S.requests.length} request${S.requests.length>1?'s':''}`:''}`,'y-fr')}${VIEWS.history?row('#history',I.history,'History','Past outings and what you did in the app','y-hi'):''}${xr}${brow('settings','',I.sliders,'Settings','Preview as iOS or Android, clock, reset','y-set',0)}</div>
+ <div class="ylist">${row('#friends',I.users,liveCrew()?'Your crew':'Friends',liveCrew()?`${liveCrew().length+1} people with your link`:`${S.friends.length} friends${S.requests.length?` · ${S.requests.length} request${S.requests.length>1?'s':''}`:''}`,'y-fr')}${VIEWS.history?row('#history',I.history,'History','Past outings and what you did in the app','y-hi'):''}${xr}${brow('settings','',I.sliders,'Settings',WEB?(crewLink()?'About Weekender and sign out':'About and reset the demo'):'Preview as iOS or Android, clock, reset','y-set',0)}</div>
  ${runHooks('youSections')}</div>`;
 }
-function openSettings(){openSheet('settings',()=>WEB?{title:'Settings',body:`<h3 class="lbl">About Weekender</h3><p class="meta">Events come from public city, venue and ticketing listings${window.WDATA&&WDATA.CHECKED?`, checked ${esc(WDATA.CHECKED)}`:''}. Weekender doesn’t sell tickets or move money.</p><p class="meta">${crewLink()?'Your RSVPs, meet-up spots, chats and name are shared with everyone who has your crew link. Anything else stays on this device.':'This is the demo. Friends and their replies are samples, and nothing is shared.'}</p>`,foot:crewLink()?'':`<button class="btn sec full" data-a="reset" data-k="rs">${I.trash}${RESET?'Tap again to reset the demo':'Reset the demo'}</button>`}:({title:'Settings',body:`<h3 class="lbl">Preview as</h3><div class="seg" role="group" aria-label="Platform">${[['auto','Auto'],['ios','iOS'],['android','Android']].map(([k,l])=>`<button data-a="plat" data-v="${k}" data-k="pf-${k}" aria-pressed="${S.platform===k}">${l}</button>`).join('')}</div><p class="meta sm-gap">Auto matches this device. Tabs, sheets, controls and the pay button follow Apple's guidelines on iOS and Material 3 on Android.</p>
+function openSettings(){openSheet('settings',()=>WEB?{title:'Settings',body:`<h3 class="lbl">About Weekender</h3><p class="meta">Events come from public city, venue and ticketing listings${window.WDATA&&WDATA.CHECKED?`, checked ${esc(WDATA.CHECKED)}`:''}. Weekender doesn’t sell tickets or move money.</p><p class="meta">${crewLink()?'Your RSVPs, meet-up spots, chats and name are shared with everyone who has your crew link. Anything else stays on this device.':'This is the demo. Friends and their replies are samples, and nothing is shared.'}</p>`,foot:crewLink()?(window.WEB_FS&&WEB_FS.account&&WEB_FS.account()?`<button class="btn sec full" data-a="pf-out" data-k="set-out">Sign out</button>`:''):`<button class="btn sec full" data-a="reset" data-k="rs">${I.trash}${RESET?'Tap again to reset the demo':'Reset the demo'}</button>`}:({title:'Settings',body:`<h3 class="lbl">Preview as</h3><div class="seg" role="group" aria-label="Platform">${[['auto','Auto'],['ios','iOS'],['android','Android']].map(([k,l])=>`<button data-a="plat" data-v="${k}" data-k="pf-${k}" aria-pressed="${S.platform===k}">${l}</button>`).join('')}</div><p class="meta sm-gap">Auto matches this device. Tabs, sheets, controls and the pay button follow Apple's guidelines on iOS and Material 3 on Android.</p>
  <h3 class="lbl">Clock</h3><div class="seg" role="group" aria-label="Clock">${[['live','Live'],...Object.entries(CLOCKS).map(([k,v])=>[k,v[1]])].map(([k,l])=>`<button data-a="clock" data-v="${k}" data-k="ck-${k}" aria-pressed="${S.clock===k}">${l}</button>`).join('')}</div><p class="meta sm-gap">${CLOCKS[S.clock]?`Pretending it's ${CLOCKS[S.clock][2]}. `:''}Events that end drop out of Discover and move to History. Jump the clock to replay the weekend.</p>
  <h3 class="lbl">About this prototype</h3><p class="meta">Events come from public city, venue and ticketing calendars, checked Dec 11, 2026. Friends, their replies, texts and payments are simulated, and no money moves.</p>`,
  foot:`<button class="btn sec full" data-a="reset" data-k="rs">${I.trash}${RESET?'Tap again to erase plans, tickets, chats and friends':'Reset prototype data'}</button>`}))}
-function openPlanSettings(id){openSheet('pset:'+id,()=>{const e=E(id);if(!e)return null;const pl=S.plus[id]||0;return {title:'Plan settings',body:`<div class="plusrow"><span class="nm"><b>Bringing guests</b><span class="meta">People who aren't on Weekender</span></span><div class="stepper"><button class="icon-btn" data-a="plus" data-id="${id}" data-v="-1" data-k="plm" aria-label="One fewer guest"${pl?'':' disabled'}>${I.minus}</button><output aria-live="polite" aria-label="Guests">${pl}</output><button class="icon-btn" data-a="plus" data-id="${id}" data-v="1" data-k="plp" aria-label="One more guest"${pl>=4?' disabled':''}>${I.plus}</button></div></div><div class="swrow in"><label for="open-${id}"><b>Open invite</b><span class="meta">Friends of your crew can see this plan and join. Everyone who joins chose to.</span></label><button id="open-${id}" class="sw" role="switch" aria-checked="${!!S.open[id]}" data-a="open" data-id="${id}" data-k="open"></button></div>${runHooks('planSettings',e)}`}})}
+function openPlanSettings(id){openSheet('pset:'+id,()=>{const e=E(id);if(!e)return null;const pl=S.plus[id]||0;return {title:'Plan settings',body:`<div class="plusrow"><span class="nm"><b>Bringing guests</b><span class="meta">People who aren't on Weekender</span></span><div class="stepper"><button class="icon-btn" data-a="plus" data-id="${id}" data-v="-1" data-k="plm" aria-label="One fewer guest"${pl?'':' disabled'}>${I.minus}</button><output aria-live="polite" aria-label="Guests">${pl}</output><button class="icon-btn" data-a="plus" data-id="${id}" data-v="1" data-k="plp" aria-label="One more guest"${pl>=4?' disabled':''}>${I.plus}</button></div></div>${crewLink()?'':`<div class="swrow in"><label for="open-${id}"><b>Open invite</b><span class="meta">Friends of your crew can see this plan and join. Everyone who joins chose to.</span></label><button id="open-${id}" class="sw" role="switch" aria-checked="${!!S.open[id]}" data-a="open" data-id="${id}" data-k="open"></button></div>`}${runHooks('planSettings',e)}`}})}
 function vMissing(name){return ()=>`<header class="top"><h1>${esc(name.charAt(0).toUpperCase()+name.slice(1))}</h1></header><div class="empty">${stubArt()}<h2>This part didn't load</h2><p>Reload the page to try again.</p><button class="btn sec" data-a="reload" data-k="reload">Reload</button></div>`}
 
 function captureInputs(root){const v={};root.querySelectorAll('[data-keep][data-k]').forEach(i=>{v[i.dataset.k]=[i.value,i===document.activeElement?[i.selectionStart,i.selectionEnd]:null]});return v}
@@ -1743,8 +1764,8 @@ function evRender(id){return sh=>{
  const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(short(e.venue)+', '+(e.neighborhood||'')+' Kansas City');
  const pnote=canBuy(e)?'Group checkout in Weekender':e.door?'Pay at the door':e.free?'No ticket needed':ext?'Sold on '+host(ext):'';
  let foot;
- if(st==='past')foot=VIEWS.history?`<a class="btn sec full" href="#history" data-k="toh">${I.history}See it in your history</a>`:'<p class="fine c">This event has ended.</p>';
- else if(q)foot=`<a class="btn sec full" href="#tickets" data-k="vt">${I.ticket}View your ${q} ticket${q>1?'s':''}</a>`;
+ if(st==='past')foot=VIEWS.history&&(my==='going'||my==='maybe'||q||(S.hist&&S.hist.went&&S.hist.went[id]))?`<a class="btn sec full" href="#history" data-k="toh">${I.history}See it in your history</a>`:'<p class="fine c">This event has ended.</p>';
+ else if(q)foot=tix(id).length===1?`<button type="button" class="btn sec full" data-a="ticket" data-t="${tix(id)[0].id}" data-k="vt">${I.ticket}Your ${q} ticket${q>1?'s':''}</button>`:`<a class="btn sec full" href="#tickets" data-k="vt">${I.ticket}View your ${q} tickets</a>`;
  else if(canBuy(e))foot=`<button class="btn pri full" data-a="buy" data-id="${id}" data-k="buy">${I.ticket}Buy tickets for ${g+1+pl}</button>`;
  else if(e.ticketed&&ext)foot=`<a class="btn pri full" href="${esc(ext)}" target="_blank" rel="noopener">Get tickets on ${esc(host(ext))} ${I.ext}</a>`;
  else if(my!=='going')foot=`<button class="btn pri full" data-a="rsvp" data-id="${id}" data-v="going" data-k="ig">${I.check}I'm going</button>`;
@@ -1795,7 +1816,7 @@ function buyRender(){
  foot:`<button class="btn pay full" data-a="b-pay" data-k="pay"${B.busy?' aria-disabled="true" aria-busy="true"':''}>${B.busy?'<span class="spin" aria-hidden="true"></span>Processing…':`Pay ${money(tot)} with ${PLAT==='android'?'Google Pay':'Apple Pay'}`}</button><p class="fine c">${B.split&&fr.length?`You cover ${money(tot)} now; your share is ${money(mine)}.`:`You pay ${money(tot)}.`}</p>`};
 }
 function webInvite(id){const e=E(id);if(!e)return;const u=location.origin+location.pathname+location.search+'#event-'+id,t=shareText(e).replace(/\nDetails: \S+$/,'')+'\nRSVP here:';(async()=>{try{if(navigator.share){await navigator.share({title:e.title,text:t,url:u});return}}catch(x){if(x&&x.name==='AbortError')return}try{await navigator.clipboard.writeText(t+' '+u);snack('Invite copied. Paste it in a text.')}catch(x){openShare(id)}})()}
-function openInvite(id){if(WEB){if(XINV){try{XINV(id);return}catch(x){console.error('[W invite]',x)}}webInvite(id);return}const cur=topSheet();if(!E(id)||(cur&&cur.key==='inv:'+id))return;INV={id,sel:new Set()};openSheet('inv:'+id,()=>{
+function openInvite(id){if(WEB){if(XINV){try{XINV(id);return}catch(x){if(!(x&&x.message==='not live'))console.error('[W invite]',x)}}webInvite(id);return}const cur=topSheet();if(!E(id)||(cur&&cur.key==='inv:'+id))return;INV={id,sel:new Set()};openSheet('inv:'+id,()=>{
  const c=crewOf(INV.id),A=S.friends.filter(f=>!c[f]),n=INV.sel.size;
  return {title:'Invite friends',body:A.length?`<p class="meta">They get a notification and can answer Going, Maybe or Can't.</p><button class="linkbtn" data-a="inv-all" data-k="ia">${n===A.length?'Clear all':'Select all'}</button>${A.map(f=>`<label class="ck"><input type="checkbox" data-c="inv" value="${esc(f)}" data-k="iv-${esc(f)}"${INV.sel.has(f)?' checked':''}><span class="box">${I.check}</span>${av(f)}<span class="nm"><b>${esc(who(f).n)}</b><span class="meta">${esc(busy(f)||'Free this weekend')}</span></span></label>`).join('')}<p class="fine">Prototype: replies arrive after a few seconds and are simulated.</p>`:`<div class="empty"><h3>Everyone's invited</h3><p>All your friends already have this one.</p><button class="btn sec" data-a="addf" data-k="inv-add">${I.userPlus}Add a friend</button></div>`,
  foot:A.length?`<button class="btn pri full" data-a="inv-send" data-k="is"${n?'':' disabled'}>${n?`Send ${n} invite${n>1?'s':''}`:'Pick friends to invite'}</button>`:''}})}
@@ -1884,7 +1905,7 @@ on('b-pay',()=>{const B=BUY;if(!B||B.busy||B.done)return;const e0=E(B.id);if(!e0
 on('paid',el=>{const tk=S.tickets.find(x=>x.id===el.dataset.t);if(!tk)return;const f=el.dataset.f;tk.paid[f]=!tk.paid[f];emit('paid',{tid:tk.id,eid:tk.eid,fid:f,paid:tk.paid[f],amount:tk.per});update()});
 on('ticket',el=>openTicket(el.dataset.t));
 on('wshare',async()=>{const u=location.origin+location.pathname+location.search;const t='Weekend plans in KC. Tap Going on whatever you’re down for.';try{if(navigator.share){await navigator.share({title:'Weekender',text:t,url:u});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(u);snack('Invite link copied')}catch(e){snack('Copy this link: '+u)}});
-on('cancel-t',el=>{const tid=el.dataset.t;if(CXL!==tid){CXL=tid;repaintTop();return}const tk=S.tickets.find(x=>x.id===tid);S.tickets=S.tickets.filter(x=>x.id!==tid);CXL=null;if(tk)emit('cancel',{eid:tk.eid,tid,qty:tk.qty,total:tk.total});closeTop();update();snack('Tickets cancelled')});
+on('cancel-t',el=>{const tid=el.dataset.t;if(CXL!==tid){CXL=tid;repaintTop();return}const tk=S.tickets.find(x=>x.id===tid);S.tickets=S.tickets.filter(x=>x.id!==tid);CXL=null;if(tk)emit('cancel',{eid:tk.eid,tid,qty:tk.qty,total:tk.total});closeTop();update();snack(WEB?'Removed from Tickets':'Tickets cancelled',tk?{l:'Undo',fn:()=>{S.tickets.push(tk);update()}}:undefined)});
 on('friend',el=>openFriend(el.dataset.f));
 on('rmfriend',el=>{const f=el.dataset.f;if(RMF!==f){RMF=f;repaintTop();return}S.friends=S.friends.filter(x=>x!==f);RMF=null;emit('friend',{fid:f,kind:'removed'});closeTop();update();snack(`Removed ${first(f)}`)});
 on('addf',openAddFriend);
@@ -2342,17 +2363,21 @@ function say(txt){const lv=W.$('#live');if(!lv)return;lv.textContent='';setTimeo
 
 /* ---------- writing ---------- */
 function push(eid,m){const c=st(),t=th(eid),x={n:++c.seq,id:m.id||mid(),ts:Number.isFinite(m.ts)?m.ts:nowT(),f:m.f,t:m.t};
- if(m.s)x.s=1;if(m.k)x.k=m.k;if(m.live)x.live=1;
+ if(m.s)x.s=1;if(m.k)x.k=m.k;if(m.live)x.live=1;if(m.md&&MDID.test(m.md)&&MDT[m.mt]){x.md=m.md;x.mt=m.mt}
  t.m.push(x);if(t.m.length>CAP)t.m.splice(0,t.m.length-CAP);if(x.f!=='me'&&viewing(eid))t.read=x.n;return x}
 const COAL={rsvp:1,plus:1,meet:1};
+/* Attachments (web): md = media doc id, mt = photo|video|gif. The text is a caption or the fallback label older versions show. */
+const MDID=/^[\w-]{6,40}$/,MDT={photo:'Sent a photo',video:'Sent a video',gif:'Sent a GIF'};
+const capOf=m=>m.md&&String(m.t).trim()===MDT[m.mt]?'':m.t;
 function sys(eid,f,text,k){const t=th(eid),L=t.m[t.m.length-1];
  if(k&&COAL[k]&&L&&L.s&&L.k===k&&L.f===f){L.t=text;L.ts=nowT();return L}
  return push(eid,{f,t:text,s:1,k})}
-function send(eid,text,k){
- text=String(text==null?'':text).trim().slice(0,k==='roster'?1500:MAXLEN);if(!okId(eid)||!text)return null;
- const x=push(eid,{f:'me',t:text,k});markRead(eid);
+function send(eid,text,k,att){
+ const md=att&&MDID.test(att.md||'')&&MDT[att.mt]?att:null;
+ text=String(text==null?'':text).trim().slice(0,k==='roster'?1500:MAXLEN);if(!text&&md)text=MDT[md.mt];if(!okId(eid)||!text)return null;
+ const x=push(eid,{f:'me',t:text,k,...(md?{md:md.md,mt:md.mt}:{})});markRead(eid);
  W.emit('msg',{eid,text});
- SENDL.slice().forEach(fn=>{try{fn({eid,text,ts:x.ts,id:x.id})}catch(err){console.error('[chat onSend]',err)}});
+ SENDL.slice().forEach(fn=>{try{fn({eid,text,ts:x.ts,id:x.id,...(md?{md:md.md,mt:md.mt}:{})})}catch(err){console.error('[chat onSend]',err)}});
  planReplies(eid,x);W.update();return x;
 }
 
@@ -2416,7 +2441,7 @@ function stopAll(){GEN++;TIMERS.forEach(clearTimeout);TIMERS.clear();TYPING={};P
 W.listen('reset',stopAll);
 
 /* ---------- message list ---------- */
-function preview(m){if(m.s)return m.t;const w=nm1(m.f);if(m.k==='roster')return w+' shared the attendee list';return w+': '+String(m.t).split('\n')[0]}
+function preview(m){if(m.s)return m.t;const w=nm1(m.f);if(m.k==='roster')return w+' shared the attendee list';if(m.md)return w+': '+(capOf(m)||{photo:'Photo',video:'Video',gif:'GIF'}[m.mt]);return w+': '+String(m.t).split('\n')[0]}
 const sigOf=eid=>{const L=lastMsg(eid);return (L?L.n+'.'+W.hsh(L.t):'0')+'|'+(TYPING[eid]||[]).join(',')};
 function msgsHtml(eid){
  const t=peek(eid),M=t?t.m:[],out=[];
@@ -2427,7 +2452,8 @@ function msgsHtml(eid){
   const gs=sep||solo(p)||solo(m)||p.f!==m.f,ge=!nx||solo(nx)||solo(m)||nx.f!==m.f||brk(m,nx);
   const me=m.f==='me',who=nm1(m.f),live=m.live?'<span class="chlive">Live</span>':'';
   const sr=`<span class="sr">${esc(who)}${m.live?' (live)':''}${m.k==='roster'?' shared':''}: </span>`;
-  const bub=m.k==='roster'?`<div class="chbub roster"><span class="chrh">${I.users}Attendee list</span>${sr}${esc(m.t)}</div>`:`<p class="chbub">${sr}${esc(m.t)}</p>`;
+  const cap=m.md?capOf(m):m.t,att=m.md?(typeof W.chatMediaHtml==='function'?W.chatMediaHtml(m.md,m.mt,m.f==='me'):`<span class="chatt-ph">${esc({photo:'Photo',video:'Video',gif:'GIF'}[m.mt])}</span>`):'';
+  const bub=m.k==='roster'?`<div class="chbub roster"><span class="chrh">${I.users}Attendee list</span>${sr}${esc(m.t)}</div>`:m.md?`<div class="chbub media">${sr}${att}${cap?`<span class="chcap">${esc(cap)}</span>`:`<span class="sr">${esc({photo:'Photo',video:'Video',gif:'GIF'}[m.mt])}</span>`}</div>`:`<p class="chbub">${sr}${esc(m.t)}</p>`;
   const cls=`chmsg ${me?'me':'them'}${gs?' gs':''}${ge?' ge':''}`;
   out.push(me?`<li class="${cls}"><div class="chcol">${gs&&m.live?`<span class="chwho" aria-hidden="true">You${live}</span>`:''}${bub}</div></li>`
    :`<li class="${cls}">${ge?avOf(m.f,'sm'):'<span class="chavsp" aria-hidden="true"></span>'}<div class="chcol">${gs?`<span class="chwho" aria-hidden="true">${esc(who)}${live}</span>`:''}${bub}</div></li>`);
@@ -2442,7 +2468,7 @@ const meetChip=(eid,mt,P)=>mt&&mt.spot?`<button type="button" class="chip" data-
 /* Quick replies you've already sent in this chat drop out; the next unused ones take their place. */
 function freshQs(eid,pool,n){const t=peek(eid),used=new Set(t?t.m.filter(m=>m.f==='me'&&!m.s).map(m=>String(m.t).trim().toLowerCase()):[]);return pool.filter(q=>!used.has(q.trim().toLowerCase())).slice(0,n)}
 function composer(eid,pane){const P=pane?'p':'',dr=DRAFT[eid]||'';
- return `<form id="chat${pane?'p':'f'}-${eid}" class="chcomp" data-id="${eid}" autocomplete="off" novalidate><input class="chcin" name="t" type="text" data-keep data-k="${P}cin" maxlength="${MAXLEN}" placeholder="Message the crew" aria-label="Message the crew" enterkeyhint="send" autocomplete="off" value="${esc(dr)}"><button class="chsend" type="submit" data-k="${P}csend" aria-label="Send message"${dr.trim()?'':' disabled'}>${W.platform==='android'?I.send:UP}</button></form>`}
+ return `<form id="chat${pane?'p':'f'}-${eid}" class="chcomp" data-id="${eid}" autocomplete="off" novalidate>${typeof W.chatAttachBtn==='function'?W.chatAttachBtn(eid,P):''}<input class="chcin" name="t" type="text" data-keep data-k="${P}cin" maxlength="${MAXLEN}" placeholder="Message the crew" aria-label="Message the crew" enterkeyhint="send" autocomplete="off" value="${esc(dr)}"><button class="chsend" type="submit" data-k="${P}csend" aria-label="Send message"${dr.trim()?'':' disabled'}>${W.platform==='android'?I.send:UP}</button></form>`}
 function crewParts(pane){const P=pane?'p':'',mem=crewMem(),names=mem.map(nm1),shown=names.slice(0,3).join(', ')+(names.length>3?` +${names.length-3}`:'');
  const title=`<span class="chtt">Your crew</span><span class="chm chm-s"><span class="avs" aria-hidden="true">${mem.slice(0,3).map(f=>avOf(f,'sm')).join('')}</span><span class="chmn">${esc(shown)}</span><span class="sr">. In this chat: ${esc(W.list(names))}</span></span>`;
  const body=`<p class="chnote">${I.users}<span>Everyone with your crew link is in this chat. Plan chats stay with the people in that plan.</span></p><ol class="chmsgs" aria-label="Messages">${msgsHtml(CREW)}</ol>`;
@@ -2459,7 +2485,7 @@ function threadParts(eid,pane){
  const qs=freshQs(eid,past?['Thanks for organizing!','That was fun','Who has photos?','Same time next weekend?','Thanks, everyone']:['On my way','Running 10 min late',"I'm here",'Where are you?','Who’s driving?','Want to grab food first?','Leaving in 15','Save me a spot'],past?3:4);
  const dr=DRAFT[eid]||'';
  const foot=`<div class="chqrs" role="group" aria-label="Quick replies">${qs.map((q,i)=>`<button type="button" class="chip" data-a="chat-quick" data-id="${eid}" data-v="${esc(q)}" data-k="${P}cq${i}">${esc(q)}</button>`).join('')}${past?'':meetChip(eid,mt,P)}</div>`
- +`<form id="chat${pane?'p':'f'}-${eid}" class="chcomp" data-id="${eid}" autocomplete="off" novalidate><input class="chcin" name="t" type="text" data-keep data-k="${P}cin" maxlength="${MAXLEN}" placeholder="Message the crew" aria-label="Message the crew" enterkeyhint="send" autocomplete="off" value="${esc(dr)}"><button class="chsend" type="submit" data-k="${P}csend" aria-label="Send message"${dr.trim()?'':' disabled'}>${W.platform==='android'?I.send:UP}</button></form>`;
+ +composer(eid,pane);
  return {title,body,foot};
 }
 
@@ -2555,11 +2581,11 @@ function crewRender(eid){return ()=>{
  <div class="chmt">${I.pin}<span class="nm">${mt&&mt.spot?`<b>${esc(mt.spot)}</b><span class="meta">${mt.time?esc(W.fmtTime(mt.time))+' · ':''}Meet-up spot</span>`:'<b>No meet-up spot yet</b><span class="meta">Set one so everyone knows where to find you</span>'}</span>${past?'':`<button type="button" class="linkbtn" data-a="meet" data-id="${eid}" data-k="cr-meet">${mt&&mt.spot?'Edit':'Set'}</button>`}</div>
  ${sec(past?'Went':'Going',by('going'),my==='going')}${sec('Maybe',by('maybe'),my==='maybe')}${sec('Invited',by('invited'),false)}
  ${no.length?`<p class="meta chno">Can't make it: ${esc(W.list(no.map(f=>W.who(f).n)))}</p>`:''}
- <div class="chcra"><button type="button" class="btn sec full" data-a="chat-post" data-id="${eid}" data-k="cr-post">${I.users}Post attendee list to the chat</button><button type="button" class="btn sec full" data-a="chat-copy" data-id="${eid}" data-k="cr-copy">${I.copy}Copy contact list</button></div>
+ <div class="chcra"><button type="button" class="btn sec full" data-a="chat-post" data-id="${eid}" data-k="cr-post">${I.users}Post attendee list to the chat</button><button type="button" class="btn sec full" data-a="chat-copy" data-id="${eid}" data-k="cr-copy">${I.copy}${window.WEB_FS?"Copy who’s coming":"Copy contact list"}</button></div>
  ${WEB&&W.crewLink()?'<p class="fine">Weekender doesn’t collect phone numbers. Reach people in the plan chat or the crew chat.</p>':'<p class="fine">Text and Call open your phone’s own apps and only work on a phone. Numbers are samples for this prototype.</p>'}`;
  return {title:past?'Who went':"Who's coming",back:'close',body,foot:WEB&&W.crewLink()?(past?'':`<button type="button" class="btn pri full" data-a="invite" data-id="${eid}" data-k="cr-inv">${I.userPlus}Invite friends to this plan</button>${(my==='going'||my==='maybe')&&!W.tix(eid).length?`<button type="button" class="btn sec full" data-a="pl-rm" data-id="${eid}" data-k="cr-rm">Remove from my plans</button>`:''}`):`<button type="button" class="btn pri full" data-a="chat-text" data-id="${eid}" data-k="cr-text">${I.chat}Text everyone</button>`};
 }}
-function openCrew(eid){if(!W.E(eid))return;const t=W.topSheet();if(t&&t.key==='crew:'+eid)return;const sh=W.openSheet('crew:'+eid,crewRender(eid));sh.onClose=refreshUnder}
+function openCrew(eid){if(!W.E(eid))return;const t=W.topSheet();if(t&&t.key==='roster:'+eid)return;const sh=W.openSheet('roster:'+eid,crewRender(eid));sh.onClose=refreshUnder}
 function rosterText(eid){const e=W.E(eid),c=W.crewOf(eid),my=W.S.rsvp[eid],pl=W.S.plus[eid]||0,mt=W.S.meet[eid];
  const nm=f=>{const p=W.who(f);return p.fof&&p.via?`${W.first(f)} (friend of ${W.first(p.via)})`:W.first(f)};
  const by=s=>Object.keys(c).filter(f=>c[f]===s).map(nm);
@@ -2617,7 +2643,7 @@ W.on('chat-quick',el=>{const eid=el.dataset.id;if(!okId(eid))return;
  if(el.dataset.kind==='meet'){const mt=W.S.meet[eid];if(!mt||!mt.spot)return;send(eid,`Let's meet at ${mt.spot}${mt.time?' at '+W.fmtTime(mt.time):''}`,'meet');return}
  send(eid,el.dataset.v)});
 W.on('chat-post',el=>{const eid=el.dataset.id;if(!W.E(eid))return;send(eid,rosterText(eid),'roster');
- const t=W.topSheet();if(t&&t.key==='crew:'+eid)W.closeTop();openChat(eid);W.snack('Posted the attendee list to the crew chat')});
+ const t=W.topSheet();if(t&&t.key==='roster:'+eid)W.closeTop();openChat(eid);W.snack('Posted the attendee list to the crew chat')});
 W.on('chat-copy',el=>{const eid=el.dataset.id;if(W.E(eid))W.copy(contactText(eid),'Contact list copied')});
 W.on('chat-txcopy',()=>{if(TX)W.copy(TX.body,'Message copied. Paste it into your text.')});
 W.on('chat-textgo',(el,ev)=>{const {n}=txState();
@@ -2631,7 +2657,7 @@ function miniMsg(m){if(m.s)return `<li><span class="t sy">${esc(m.t)}</span></li
 W.hook('eventActions',e=>{const id=e.id;if(!inPlan(id)||!Object.keys(W.crewOf(id)).length)return '';const u=unread(id);
  return `<button type="button" class="btn sec sm" data-a="chat-open" data-id="${id}" data-k="ea-chat">${I.chat}Chat${u?`<span class="chub" aria-hidden="true">${u>9?'9+':u}</span><span class="sr">, ${u} unread</span>`:''}</button>`});
 W.hook('crewActions',e=>{const id=e.id;if(!inPlan(id)||!Object.keys(W.crewOf(id)).length||W.status(e)==='past')return '';
- return `<button type="button" class="btn sec sm" data-a="chat-crew" data-id="${id}" data-k="ca-crew">Contacts &amp; texting</button>`});
+ return `<button type="button" class="btn sec sm" data-a="chat-crew" data-id="${id}" data-k="ca-crew">${window.WEB_FS?"Share who’s coming":"Contacts &amp; texting"}</button>`});
 W.hook('planActions',e=>{if(!hasCrew(e.id))return '';const u=unread(e.id);
  return `<button type="button" class="btn sec sm" data-a="chat-open" data-id="${e.id}" data-k="pc-${e.id}">${I.chat}Chat${u?`<span class="chub" aria-hidden="true">${u>9?'9+':u}</span><span class="sr">, ${u} unread</span>`:''}</button>`});
 W.hook('friendActions',fid=>{const L=listed().filter(e=>W.crewOf(e.id)[fid]);if(!L.length)return '';
@@ -2643,15 +2669,17 @@ W.chat=Object.assign(W.chat||{},{
  /* Append a message from anyone in the crew (who = person id or 'me'). Deduped by id. Live messages never trigger simulated replies. */
  post(eid,o){o=o||{};if(!okId(eid))return null;const text=String(o.text==null?'':o.text).trim().slice(0,1000);const who=o.who==='me'?'me':String(o.who||'');if(!text||!who)return null;
   if(o.id&&(peek(eid)||{m:[]}).m.some(m=>m.id===String(o.id)))return null;
-  const x=push(eid,{f:who,t:text,id:o.id?String(o.id):mid(),ts:Number.isFinite(+o.ts)&&+o.ts>0?+o.ts:undefined,live:!!o.live});
-  if(x.f!=='me'&&viewing(eid))say(`${nm1(x.f)}: ${text}`);
+  const x=push(eid,{f:who,t:text,id:o.id?String(o.id):mid(),ts:Number.isFinite(+o.ts)&&+o.ts>0?+o.ts:undefined,live:!!o.live,md:o.md,mt:o.mt});
+  if(x.f!=='me'&&viewing(eid))say(`${nm1(x.f)}: ${x.md?capOf(x)||{photo:'Photo',video:'Video',gif:'GIF'}[x.mt]:text}`);
   W.update();return {id:x.id,ts:x.ts}},
  /* fn({eid, text, ts, id}) runs every time the user sends, after the message is stored here. */
  onSend(fn){if(typeof fn==='function')SENDL.push(fn)},
+ /* Send as the user, with an optional attachment {md, mt}. Returns {id, ts} or null. */
+ send(eid,text,att){const x=send(eid,text,null,att);return x?{id:x.id,ts:x.ts}:null},
  /* Open a thread: an event id, or 'crew' for the whole-crew chat on the web. */
  open:openChat,
  /* Copy of a thread: [{id, who, text, ts, sys, kind, live}] */
- thread(eid){const t=peek(eid);return t?t.m.map(m=>({id:m.id,who:m.f,text:m.t,ts:m.ts,sys:!!m.s,kind:m.k||null,live:!!m.live})):[]},
+ thread(eid){const t=peek(eid);return t?t.m.map(m=>({id:m.id,who:m.f,text:m.t,ts:m.ts,sys:!!m.s,kind:m.k||null,live:!!m.live,...(m.md?{md:m.md,mt:m.mt}:{})})):[]},
  /* Empty every thread (no sample history) and stop pending simulated replies. Core W.blank() calls this. */
  clear(){stopAll();W.S.chat={v:1,seq:0,th:{}}}
 });
@@ -2681,7 +2709,7 @@ const RL=Object.fromEntries(RATE);
 const FILTERS=[['all','All'],['rsvp','RSVPs'],['money','Tickets & money'],['friends','Friends'],['msgs','Messages']];
 const FL=Object.fromEntries(FILTERS);
 const NONE={rsvp:'No RSVPs yet',money:'No tickets or payments yet',friends:'No friend activity yet',msgs:'No messages yet'};
-const SKIP=new Set(['start','reset']);
+const SKIP=new Set(['start','reset','account']);
 const NOTE_MAX=280;
 let CLR=false;                                   // two-step "Clear activity"
 window.addEventListener('hashchange',()=>{CLR=false});
@@ -2948,7 +2976,7 @@ W.on('hist-note-del',el=>{const id=el.dataset.id,h=st(),old=h.notes[id];delete h
 W.onSubmit('hist-notef',fm=>{const id=fm.dataset.id,h=st(),v=String(fm.elements.note.value||'').trim().slice(0,NOTE_MAX),had=!!h.notes[id];
  if(v)h.notes[id]=v;else delete h.notes[id];W.closeTop();W.update();W.snack(v?'Note saved. Only you can see it.':had?'Note removed':'Nothing to save')});
 W.on('hist-more',el=>{const e=W.E(el.dataset.id);if(!e)return;const S=W.S;
- S.cat=W.CAT[e.cat]?e.cat:'All';S.day='all';S.q='';S.free=false;S.fr=false;W.update();
+ S.cat=W.CAT[e.cat]?e.cat:'All';S.day='all';S.q='';S.free=false;S.fr=false;if(window.WEB_CREW&&WEB_CREW.showCat)WEB_CREW.showCat(e.cat);W.update();
  const n=W.EV.filter(x=>x.cat===e.cat&&x.id!==e.id&&W.status(x)!=='past').length;
  location.hash='#discover';
  W.snack(n?`${plural(n,`more ${e.cat} event`)} this weekend`:`No more ${e.cat} events this weekend. New ones land Thursday night.`)});
@@ -3064,7 +3092,9 @@ window.WEB_FS={ready:()=>boot().then(uid=>({root,uid})),name:id=>names[id]||'',p
  /* The signed-in account, for the profile sheet. */
  account(){const u=auth.currentUser;if(!real(u))return null;const p=(u.providerData||[]).map(x=>x&&x.providerId);
   return {email:u.email||'',via:p.includes('google.com')?'Google':'email'}},
- async signOut(){try{localStorage.removeItem(NAME_KEY)}catch(e){}await auth.signOut();location.reload()}};
+ /* Signing out forgets what this phone learned about the person (taste, trips, location sharing). Their plans stay on the server. */
+ async signOut(){try{[NAME_KEY,'weekender.brain','weekender.web.trip','weekender.web.homeskip','weekender.web.invseen','weekender.web.autocheckin','weekender.web.shareloc'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+  await auth.signOut();location.reload()}};
 
 window.claude={use:n=>n==='db'?boot().then(()=>db).catch(()=>null):n==='user'?boot().then(()=>user).catch(()=>null):Promise.resolve(null)};
 
@@ -3320,10 +3350,10 @@ function render(){
  const L=people(),T=myTips();
  const intro=`<p class="meta">Every Thursday Weekender checks these spots’ sites, Posh, Eventbrite and ticket pages for the weekend’s parties and shows, then adds what it can confirm.</p>`;
  if(!live())return {title:'Spots we watch',body:intro+`<p class="fine">This is the demo. Open your crew link to add spots and tips.</p><h3 class="lbl">Watching ${BUILT.length}</h3><ul class="sp-list">${BUILT.map(s=>row(s,false)).join('')}</ul>`};
- const form=`<form id="spf" novalidate><label class="fld"><span>Bar, club or promoter</span><input id="sp-n" name="n" maxlength="60" autocomplete="off" placeholder="Bar Phoebe"${bad==='n'?' aria-invalid="true" aria-describedby="sp-ne"':''}></label>${bad==='n'?'<p id="sp-ne" class="err">Enter a name.</p>':''}
-  <label class="fld"><span>Link (optional)</span><input id="sp-u" name="u" maxlength="300" inputmode="url" autocomplete="off" placeholder="Website, @instagram, Posh or Eventbrite"${bad==='u'?' aria-invalid="true" aria-describedby="sp-ue"':''}></label>${bad==='u'?'<p id="sp-ue" class="err">That link doesn’t look right. Try a full web address or an @handle.</p>':''}
+ const form=`<form id="spf" novalidate><label class="fld"><span>Bar, club or promoter</span><input id="sp-n" data-keep data-k="sp-n" name="n" maxlength="60" autocomplete="off" placeholder="Bar Phoebe"${bad==='n'?' aria-invalid="true" aria-describedby="sp-ne"':''}></label>${bad==='n'?'<p id="sp-ne" class="err">Enter a name.</p>':''}
+  <label class="fld"><span>Link (optional)</span><input id="sp-u" data-keep data-k="sp-u" name="u" maxlength="300" inputmode="url" autocomplete="off" placeholder="Website, @instagram, Posh or Eventbrite"${bad==='u'?' aria-invalid="true" aria-describedby="sp-ue"':''}></label>${bad==='u'?'<p id="sp-ue" class="err">That link doesn’t look right. Try a full web address or an @handle.</p>':''}
   <button class="btn pri full" type="submit" data-k="sp-add">${I.plus}Add spot</button></form>`;
- const tipf=`<h3 class="lbl">Send a tip</h3><form id="tipf" novalidate><label class="fld"><span>Link or details</span><textarea id="tp-t" name="t" rows="2" maxlength="400" placeholder="Casio at Bar Phoebe, Fri 10 PM, or paste a flyer link"${bad==='t'?' aria-invalid="true" aria-describedby="tp-te"':''}></textarea></label>${bad==='t'?'<p id="tp-te" class="err">Add a link or a few words about the party.</p>':''}
+ const tipf=`<h3 class="lbl">Send a tip</h3><form id="tipf" novalidate><label class="fld"><span>Link or details</span><textarea id="tp-t" data-keep data-k="tp-t" name="t" rows="2" maxlength="400" placeholder="Casio at Bar Phoebe, Fri 10 PM, or paste a flyer link"${bad==='t'?' aria-invalid="true" aria-describedby="tp-te"':''}></textarea></label>${bad==='t'?'<p id="tp-te" class="err">Add a link or a few words about the party.</p>':''}
   <button class="btn sec full" type="submit" data-k="tp-add">Send tip</button></form>
   ${T.length?`<ul class="sp-list">${T.map(t=>`<li class="sp-row"><span class="nm"><b>${esc(t.t)}</b><span class="meta">Waiting for the next check</span></span><button type="button" class="icon-btn" data-a="tp-rm" data-v="${esc(String(t.ts))}" data-k="tp-rm-${esc(String(t.ts))}" aria-label="Delete this tip">${I.close}</button></li>`).join('')}</ul>`:''}`;
  return {title:'Spots we watch',body:intro+form+(L.length?`<h3 class="lbl">Added by the crew <span class="meta">${L.length}</span></h3><ul class="sp-list">${L.map(s=>row(s,s.by===ME)).join('')}</ul>`:'')+tipf+`<h3 class="lbl">Always watching <span class="meta">${BUILT.length}</span></h3><ul class="sp-list">${BUILT.map(s=>row(s,false)).join('')}</ul><p class="fine">Spots and tips are shared with everyone who has your crew link.</p>`};
@@ -3338,13 +3368,15 @@ W.onSubmit('spf',async fm=>{const n=fm.elements.n.value.replace(/\s+/g,' ').trim
  if(u===null){bad='u';W.repaintTop();document.getElementById('sp-u')?.focus();return}
  bad='';const l=mine().slice();if(l.length>=MAX){W.snack(`You can add up to ${MAX} spots. Remove one first.`);return}
  if(people().concat(BUILT).some(s=>s.n.toLowerCase()===n.toLowerCase())){W.snack(`${n} is already on the list`);return}
- l.unshift({n,u:u||'',ts:Date.now()});ALL[ME]=l;W.repaintTop();
+ l.unshift({n,u:u||'',ts:Date.now()});ALL[ME]=l;fm.reset();W.repaintTop();
  try{await save('spots',l);W.snack(`Added ${n}. It gets checked Thursday.`)}catch(e){W.snack('Couldn’t save. Check your connection and try again.')}});
 W.onSubmit('tipf',async fm=>{const t=fm.elements.t.value.replace(/\s+/g,' ').trim().slice(0,400);
  if(!t){bad='t';W.repaintTop();document.getElementById('tp-t')?.focus();return}
- bad='';const l=myTips().slice();if(l.length>=MAX)l.pop();l.unshift({t,ts:Date.now()});TIPS[ME]=l;W.repaintTop();
+ bad='';const l=myTips().slice();if(l.length>=MAX)l.pop();l.unshift({t,ts:Date.now()});TIPS[ME]=l;fm.reset();W.repaintTop();
  try{await save('tips',l);W.snack('Tip sent. It gets checked before the next refresh.')}catch(e){W.snack('Couldn’t save. Check your connection and try again.')}});
-W.on('sp-rm',async el=>{const ts=+el.dataset.v,l=mine().filter(s=>s.ts!==ts);ALL[ME]=l;W.repaintTop();try{await save('spots',l)}catch(e){W.snack('Couldn’t save. Try again.')}});
+async function setSpots(l,msg,undo){ALL[ME]=l;W.repaintTop();try{await save('spots',l);if(msg)W.snack(msg,undo)}catch(e){W.snack('Couldn’t save. Try again.')}}
+W.on('sp-rm',el=>{const ts=+el.dataset.v,before=mine().slice(),gone=before.find(s=>s.ts===ts);if(!gone)return;
+ setSpots(before.filter(s=>s.ts!==ts),`Removed ${gone.n}`,{l:'Undo',fn:()=>setSpots(before,`Put ${gone.n} back`)})});
 W.on('tp-rm',async el=>{const ts=+el.dataset.v,l=myTips().filter(s=>s.ts!==ts);TIPS[ME]=l;W.repaintTop();try{await save('tips',l)}catch(e){W.snack('Couldn’t save. Try again.')}});
 W.listen&&W.listen('start',()=>start());
 start();
@@ -3375,9 +3407,9 @@ function render(){
  const ME=me(),pic=DRAFT!==null?DRAFT:(ME.photo||''),nm=FS.myName()||'';
  const prev=pic?`<span class="av pic xl" aria-hidden="true"><img src="${esc(pic)}" alt=""></span>`:`<span class="av me xl" aria-hidden="true">You</span>`;
  return `<form id="pff" novalidate><div class="pf-top">${prev}<div class="pf-acts"><label class="btn sec sm pf-file" data-k="pf-pick">${I.plus}${pic?'Change photo':'Add a photo'}<input type="file" accept="image/*" data-c="pf-file" class="sr" aria-label="${pic?'Change photo':'Add a photo'}"></label>${pic?`<button type="button" class="btn sec sm" data-a="pf-nopic" data-k="pf-nopic">Remove photo</button>`:''}${bad==='p'?'<p class="err" role="alert">That file didn’t work. Try a JPEG or PNG photo.</p>':''}</div></div>
- <label class="fld"><span>Name</span><input id="pf-n" name="n" maxlength="40" autocomplete="given-name" value="${esc(nm)}"${bad==='n'?' aria-invalid="true" aria-describedby="pf-ne"':''}></label>${bad==='n'?'<p id="pf-ne" class="err">Enter a name so friends know who you are.</p>':''}
- <label class="fld"><span>About you (optional)</span><textarea id="pf-a" name="a" rows="2" maxlength="160" placeholder="Usual spots, go-to drink, what you’re down for">${esc(me().about||'')}</textarea></label>
- <label class="fld"><span>Instagram (optional)</span><input id="pf-i" name="i" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourhandle" value="${me().ig?'@'+esc(me().ig):''}"${bad==='i'?' aria-invalid="true" aria-describedby="pf-ie"':''}></label>${bad==='i'?'<p id="pf-ie" class="err">Use letters, numbers, periods or underscores, up to 30.</p>':''}
+ <label class="fld"><span>Name</span><input id="pf-n" data-keep data-k="pf-n" name="n" maxlength="40" autocomplete="given-name" value="${esc(nm)}"${bad==='n'?' aria-invalid="true" aria-describedby="pf-ne"':''}></label>${bad==='n'?'<p id="pf-ne" class="err">Enter a name so friends know who you are.</p>':''}
+ <label class="fld"><span>About you (optional)</span><textarea id="pf-a" data-keep data-k="pf-a" name="a" rows="2" maxlength="160" placeholder="Usual spots, go-to drink, what you’re down for">${esc(me().about||'')}</textarea></label>
+ <label class="fld"><span>Instagram (optional)</span><input id="pf-i" data-keep data-k="pf-i" name="i" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourhandle" value="${me().ig?'@'+esc(me().ig):''}"${bad==='i'?' aria-invalid="true" aria-describedby="pf-ie"':''}></label>${bad==='i'?'<p id="pf-ie" class="err">Use letters, numbers, periods or underscores, up to 30.</p>':''}
  <p class="fine">Your photo and details are shared with everyone who has your crew link.</p>
  <button class="btn pri full" type="submit" data-k="pf-save"${BUSY?' disabled':''}>${BUSY?'Saving…':'Save profile'}</button></form>${acct()}`;
 }
@@ -3650,6 +3682,201 @@ document.head.append(css);
 
 </script>
 <script>
+/* Weekender web: photos, GIFs and short videos, in chats and on events.
+   Free Firebase plan (no Storage): a photo is shrunk to a JPEG under 880 KB and kept inline in its media doc.
+   A video is re-encoded small on the phone (640 px, 30 seconds at most), split into parts under 660 KB, and kept as
+   base64 in groups/<g>/media/<id>/parts/<n>. The media doc is written last, so nobody sees a half-uploaded video.
+   groups/<g>/media/<id> = {by, e, t:'photo'|'gif'|'video', d (image, or the video's poster), w, h, ts, n?, mt?, dur?}
+   e is the event id for event photos, or 'chat:<thread id>' for chat attachments.
+   Exposes window.WEB_MEDIA and the chat hooks W.chatAttachBtn / W.chatMediaHtml. */
+(()=>{
+'use strict';
+const W=window.W;if(!W||!window.WEB_FS)return;
+const {esc,I}=W;
+const MAXV=30,PART=660000,MAXPARTS=9,SMALL=2.5e6,MAX_GIF=700*1024,MAX_DOC=880000,VBR=800e3;
+const LBL={photo:'Photo',video:'Video',gif:'GIF'};
+let FS=null,ME='';
+const live=()=>!!(W.crewLink&&W.crewLink());
+async function fs(){if(FS)return FS;const r=await WEB_FS.ready();FS=r.root;ME=r.uid;return FS}
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const nm=u=>u===ME?'You':(window.WEB_FS&&WEB_FS.name&&WEB_FS.name(u))||(W.who&&W.who(u).n)||'Someone';
+const t12=ts=>new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const mmss=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const ERR=(code,msg)=>Object.assign(new Error(msg||code),{code});
+
+/* ---------- images ---------- */
+const readAs=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
+async function shrink(f){
+ const url=URL.createObjectURL(f);
+ try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(ERR('read'));i.src=url});
+  for(const [max,q] of [[1280,.8],[1024,.7],[800,.6]]){const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);const d=c.toDataURL('image/jpeg',q);if(d.length<=MAX_DOC)return {d,w,h}}
+  throw ERR('big')}
+ finally{URL.revokeObjectURL(url)}
+}
+
+/* ---------- video ---------- */
+const seek=(v,t)=>new Promise(res=>{const f=()=>{v.removeEventListener('seeked',f);res()};v.addEventListener('seeked',f);v.currentTime=t;setTimeout(f,3000)});
+const pickType=()=>{if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return '';
+ return ['video/mp4;codecs="avc1.42E01E, mp4a.40.2"','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||''};
+function posterOf(v,w,h){const k=Math.min(1,480/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+ c.getContext('2d').drawImage(v,0,0,c.width,c.height);for(const q of [.7,.5]){const d=c.toDataURL('image/jpeg',q);if(d.length<=120000)return d}return c.toDataURL('image/jpeg',.3)}
+/* One audio context, started inside the tap on an attach button (the only time a page may start one). */
+let AC0=null;
+function prime(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!AC0)AC0=new AC();if(AC0.state!=='running')AC0.resume().catch(()=>{})}catch(e){}}
+/* Plays the clip once into a small canvas and records it. Keep the app open: phones pause hidden pages. */
+async function encodeVideo(file,prog,job,mute){
+ const src=URL.createObjectURL(file),v=document.createElement('video');
+ v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=src;
+ let ac=null;
+ try{
+  await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=()=>rej(ERR('read'));setTimeout(()=>rej(ERR('read')),20000)});
+  const W0=v.videoWidth,H0=v.videoHeight;if(!W0||!H0)throw ERR('read');
+  const full=isFinite(v.duration)?v.duration:MAXV,total=Math.min(full,MAXV),trimmed=full>MAXV+.5;
+  await seek(v,Math.min(.2,total/2));const poster=posterOf(v,W0,H0);
+  if(file.size<=SMALL&&!trimmed&&/^video\/(mp4|webm|quicktime)$/.test(file.type)){prog(1);return {blob:file,w:W0,h:H0,dur:full,mt:file.type,poster,trimmed:false}}
+  const mt=pickType();if(!mt||!HTMLCanvasElement.prototype.captureStream)throw ERR('codec');
+  await seek(v,0);
+  const k=Math.min(1,640/Math.max(W0,H0)),w=Math.max(2,Math.round(W0*k/2)*2),h=Math.max(2,Math.round(H0*k/2)*2);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(v,0,0,w,h);
+  const stream=c.captureStream(30);
+  /* Sound goes through the audio context started when the user tapped attach. Without it the clip goes silent,
+     because a page can't start sound on its own and a stuck audio clock would freeze playback. */
+  let snd=false;
+  try{if(mute)throw 0;if(AC0&&AC0.state!=='running')await Promise.race([AC0.resume(),new Promise(r=>setTimeout(r,300))]).catch(()=>{});
+   if(AC0&&AC0.state==='running'){const s=AC0.createMediaElementSource(v),d=AC0.createMediaStreamDestination();s.connect(d);d.stream.getAudioTracks().forEach(t=>stream.addTrack(t));snd=true;ac={close:()=>{try{s.disconnect()}catch(e){}return Promise.resolve()}}}}catch(e){snd=false}
+  v.muted=!snd;
+  const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:VBR,audioBitsPerSecond:64000});
+  const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  const done=new Promise(r=>{rec.onstop=r});let over=false,stall=false,moved=false,lastT=-1,lastAt=Date.now(),tick=0;
+  const finish=()=>{if(over)return;over=true;clearInterval(tick);v.pause();try{if(rec.state!=='inactive')rec.stop()}catch(e){}};
+  /* Draw on a timer, not animation frames: those slow down when the page isn't on screen. Stop if playback stalls. */
+  const step=()=>{if(over)return;try{g.drawImage(v,0,0,w,h)}catch(e){}prog(Math.min(.99,v.currentTime/total));
+   if(v.currentTime!==lastT){if(lastT>=0)moved=true;lastT=v.currentTime;lastAt=Date.now()}else if(Date.now()-lastAt>(moved||!snd?8000:2500)){stall=moved||!snd?'stall':'nosound';finish();return}
+   if(v.currentTime>=total||v.ended||job.cancel||document.hidden)finish()};
+  v.onended=finish;
+  rec.start(500);
+  try{await v.play()}catch(e){v.muted=true;snd=false;try{await v.play()}catch(e2){finish();throw ERR('play')}}
+  lastAt=Date.now();tick=setInterval(step,33);step();
+  await done;stream.getTracks().forEach(t=>t.stop());
+  if(job.cancel)throw ERR('cancel');
+  if(stall)throw ERR(stall);
+  if(document.hidden||v.currentTime<Math.min(total,1)-.05&&!v.ended)throw ERR('hidden');
+  const type=String(rec.mimeType||mt).split(';')[0]||'video/webm';
+  prog(1);
+  return {blob:new Blob(parts,{type}),w,h,dur:Math.min(total,v.currentTime||total),mt:type,poster,trimmed,silent:!snd};
+ }finally{if(ac)ac.close().catch(()=>{});try{v.pause();v.removeAttribute('src');v.load()}catch(e){}URL.revokeObjectURL(src)}
+}
+const b64=blob=>readAs(blob).then(d=>d.slice(d.indexOf(',')+1));
+async function putVideo(e,x,prog,job){
+ const n=Math.ceil(x.blob.size/PART);if(n>MAXPARTS)throw ERR('big');
+ const db=await fs(),id=rid(),ref=db.collection('media').doc(id);
+ try{for(let i=0;i<n;i++){if(job.cancel)throw ERR('cancel');
+   await ref.collection('parts').doc(String(i)).set({by:ME,i,d:await b64(x.blob.slice(i*PART,(i+1)*PART))});prog((i+1)/(n+1))}
+  const doc={by:ME,e,t:'video',d:x.poster,w:x.w,h:x.h,ts:Date.now(),n,mt:x.mt,dur:Math.round(x.dur*10)/10};
+  await ref.set(doc);prog(1);return {id,...doc}}
+ catch(err){for(let i=0;i<n;i++)ref.collection('parts').doc(String(i)).delete().catch(()=>{});throw err}
+}
+
+/* ---------- upload: one entry point for events and chats ---------- */
+const JOB={on:false,stage:'',p:0,cancel:false,name:''};
+function progSheet(){const sh=W.openSheet('mprog',()=>({title:JOB.stage==='send'?'Sending video':'Getting your video ready',
+ body:`<p class="meta" id="mprog-t">${JOB.stage==='send'?'Uploading to your crew…':'Making it small enough to send. Keep Weekender open, it takes about as long as the clip.'}</p><progress id="mprog-b" max="100" value="${Math.round(JOB.p*100)}" aria-label="Progress">${Math.round(JOB.p*100)}%</progress>`,
+ foot:`<button class="btn sec full" data-a="m-cancel" data-k="m-cancel">Cancel</button>`}));if(sh)sh.onClose=()=>{if(JOB.on)JOB.cancel=true}}
+function setProg(stage,p){JOB.stage=stage;JOB.p=p;const t=W.topSheet&&W.topSheet();if(!t||t.key!=='mprog')return;
+ const b=document.getElementById('mprog-b');if(b){b.value=Math.round(p*100);b.textContent=Math.round(p*100)+'%'}
+ const tx=document.getElementById('mprog-t');if(tx&&stage==='send'&&!/Uploading/.test(tx.textContent)){W.repaintTop()}}
+W.on('m-cancel',()=>{JOB.cancel=true;W.closeTop()});
+const kindOf=f=>!f?'':/^image\/gif$/.test(f.type)?'gif':/^image\//.test(f.type)?'photo':/^video\//.test(f.type)?'video':'';
+/* Returns the saved media doc {id, ...}, or null if cancelled or failed (the user already saw why). */
+async function upload(file,e){
+ const t=kindOf(file);
+ if(!live()){W.snack('Open your crew link to share photos and videos.');return null}
+ if(!t){W.snack('Pick a photo, GIF or video.');return null}
+ if(JOB.on){W.snack('Hang on, still sending the last one.');return null}
+ let db;try{db=await fs()}catch(err){W.snack('You’re offline. Try again when you’re connected.');return null}
+ try{
+  if(t!=='video'){let x;
+   if(t==='gif'){if(file.size>MAX_GIF)throw ERR('gif');x={d:await readAs(file),w:0,h:0}}else x=await shrink(file);
+   const id=rid(),doc={by:ME,e,t,d:x.d,w:x.w,h:x.h,ts:Date.now()};await db.collection('media').doc(id).set(doc);return {id,...doc}}
+  Object.assign(JOB,{on:true,cancel:false,p:0,stage:'prep'});progSheet();
+  let x;try{x=await encodeVideo(file,p=>setProg('prep',p),JOB)}catch(err){if(!err||err.code!=='nosound')throw err;setProg('prep',0);x=await encodeVideo(file,p=>setProg('prep',p),JOB,true)}
+  setProg('send',0);if(W.topSheet()&&W.topSheet().key==='mprog')W.repaintTop();
+  const doc=await putVideo(e,x,p=>setProg('send',p),JOB);
+  JOB.on=false;if(W.topSheet()&&W.topSheet().key==='mprog')W.closeTop();
+  if(x.trimmed)W.snack('Sent the first 30 seconds. Videos can be up to 30 seconds.');else if(x.silent&&x.blob!==file)W.snack('Sent without sound. Your browser blocked it this time.');
+  return doc;
+ }catch(err){JOB.on=false;if(W.topSheet()&&W.topSheet().key==='mprog')W.closeTop();
+  const c=err&&err.code;
+  W.snack(c==='cancel'?'Cancelled':c==='gif'?'That GIF is too big. GIFs up to 700 KB fit.':c==='hidden'?'Stopped because Weekender was closed. Keep it open while the video gets ready.':
+   c==='codec'?'This browser can’t shrink videos. Clips under 2.5 MB still send.':c==='big'?'That video is too big. Try a shorter clip.':c==='read'||c==='play'?'Couldn’t open that video. Try another one.':c==='stall'?'That video stopped playing while it was getting ready. Try again with Weekender open.':
+   c==='permission-denied'?'Couldn’t send. Reopen your crew link and try again.':'Couldn’t send that. Try again.');
+  return null}
+ finally{JOB.on=false}
+}
+
+/* ---------- reading ---------- */
+const DOCS={},MISS=new Set(),PEND=new Set(),URLS={};
+async function getDoc(id){if(DOCS[id]||MISS.has(id)||PEND.has(id))return DOCS[id]||null;PEND.add(id);
+ try{const db=await fs(),s=await db.collection('media').doc(id).get();if(s.exists&&s.data()&&typeof s.data().d==='string')DOCS[id]={id,...s.data()};else MISS.add(id)}
+ catch(e){console.warn('[media] get',e&&e.code)}
+ PEND.delete(id);W.update();const t=W.topSheet&&W.topSheet();if(t)W.repaintTop();return DOCS[id]||null}
+async function videoUrl(m){if(URLS[m.id])return URLS[m.id];const db=await fs(),s=await db.collection('media').doc(m.id).collection('parts').get(),P=[];
+ s.forEach(d=>{const x=d.data();if(x&&typeof x.d==='string')P.push(x)});P.sort((a,b)=>a.i-b.i);
+ if(P.length<(m.n||1))throw ERR('parts');
+ const bin=P.map(x=>{const s2=atob(x.d),u=new Uint8Array(s2.length);for(let i=0;i<s2.length;i++)u[i]=s2.charCodeAt(i);return u});
+ return URLS[m.id]=URL.createObjectURL(new Blob(bin,{type:m.mt||'video/mp4'}))}
+let DELARM=null;
+function view(m,ctx){if(!m)return;DOCS[m.id]=m;DELARM=null;
+ W.openSheet('mv:'+m.id,()=>{const who=nm(m.by),label=LBL[m.t]||'Photo';
+  const media=m.t==='video'?(URLS[m.id]?`<video class="phbig" src="${esc(URLS[m.id])}" controls playsinline autoplay poster="${esc(m.d)}" aria-label="Video from ${esc(who)}"></video>`
+   :`<div class="vload"><img class="phbig" src="${esc(m.d)}" alt=""><span class="vspin" role="status">Loading video…</span></div>`)
+   :`<img class="phbig" src="${esc(m.d)}" alt="${label} from ${esc(who)}">`;
+  const save=m.t==='video'?(URLS[m.id]?`<a class="btn sec" href="${esc(URLS[m.id])}" download="weekender-${esc(m.id)}.${/webm/.test(m.mt)?'webm':'mp4'}">Save</a>`:'')
+   :`<a class="btn sec" href="${esc(m.d)}" download="weekender-${esc(m.id)}.${m.t==='gif'?'gif':'jpg'}">Save</a>`;
+  return {title:`${label} from ${who}`,body:`${media}<p class="meta">${esc(t12(m.ts))}${m.t==='video'&&m.dur?' · '+mmss(m.dur):''}</p>`,
+   foot:`<div class="pair">${save}${m.by===ME?`<button class="btn sec" data-a="m-del" data-v="${esc(m.id)}" data-k="m-del">${I.trash}${DELARM===m.id?'Tap again to delete':'Delete'}</button>`:''}</div>`}});
+ if(m.t==='video'&&!URLS[m.id])videoUrl(m).then(()=>{const t=W.topSheet();if(t&&t.key==='mv:'+m.id)W.repaintTop()}).catch(()=>{const s=document.querySelector('.vspin');if(s)s.textContent='Couldn’t load this video.'});
+}
+const LIS=[];
+async function del(id){const m=DOCS[id];const db=await fs(),ref=db.collection('media').doc(id);
+ await ref.delete();for(let i=0;i<((m&&m.n)||0);i++)ref.collection('parts').doc(String(i)).delete().catch(()=>{});
+ delete DOCS[id];MISS.add(id);if(URLS[id]){URL.revokeObjectURL(URLS[id]);delete URLS[id]}LIS.forEach(f=>{try{f(id)}catch(e){}})}
+W.on('m-del',async el=>{const id=el.dataset.v;if(DELARM!==id){DELARM=id;W.repaintTop();return}DELARM=null;try{await del(id);W.closeTop();W.snack('Deleted');W.update()}catch(e){W.snack('Couldn’t delete. Try again.')}});
+W.on('m-view',el=>{const id=el.dataset.v,m=DOCS[id];if(m)view(m);else getDoc(id).then(d=>d?view(d):W.snack('That was deleted.'))});
+
+/* ---------- chat hooks (js/chat.js calls these) ---------- */
+W.chatAttachBtn=(eid,P)=>live()?`<button type="button" class="chatt" data-a="cm-pick" data-id="${esc(eid)}" data-v="${P}" data-k="${P}catt" aria-label="Add a photo, GIF or video">${I.plus}</button><input id="cmf-${P}${esc(eid)}" type="file" accept="image/*,video/*" hidden data-c="cm-file" data-id="${esc(eid)}" tabindex="-1" aria-hidden="true">`:'';
+W.chatMediaHtml=(md,mt)=>{const m=DOCS[md];
+ if(!m){if(MISS.has(md))return `<span class="chatt-ph">${esc(LBL[mt]||'Photo')} deleted</span>`;if(live())getDoc(md);return `<span class="chatt-ph" role="status">Loading ${esc((LBL[mt]||'photo').toLowerCase())}…</span>`}
+ const r=m.w&&m.h?Math.max(.5,Math.min(1.8,m.w/m.h)):1;
+ return `<button type="button" class="chmedia" data-a="m-view" data-v="${esc(md)}" data-k="cmv-${esc(md)}" aria-label="Open ${esc((LBL[m.t]||'photo').toLowerCase())} from ${esc(nm(m.by))}" style="aspect-ratio:${r.toFixed(3)}"><img src="${esc(m.d)}" alt="" loading="lazy">${m.t==='video'?`<span class="chplay" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>${mmss(m.dur)}</span>`:m.t==='gif'?'<span class="chplay" aria-hidden="true">GIF</span>':''}</button>`};
+async function sendTo(eid,file){
+ if(!W.chat||typeof W.chat.send!=='function')return;
+ const doc=await upload(file,'chat:'+eid);if(!doc)return;
+ DOCS[doc.id]=doc;W.chat.send(eid,'',{md:doc.id,mt:doc.t});
+}
+W.on('cm-pick',el=>{prime();const i=document.getElementById('cmf-'+(el.dataset.v||'')+el.dataset.id);i&&i.click()});
+W.onChange('cm-file',el=>{const f=el.files&&el.files[0];el.value='';if(f)sendTo(el.dataset.id,f)});
+/* Paste a photo or GIF into the message box. */
+document.addEventListener('paste',ev=>{const fm=ev.target&&ev.target.closest&&ev.target.closest('form.chcomp');if(!fm||!live())return;
+ const f=[...((ev.clipboardData&&ev.clipboardData.files)||[])].find(x=>/^(image|video)\//.test(x.type));if(!f)return;ev.preventDefault();sendTo(fm.dataset.id,f)});
+
+window.WEB_MEDIA={prime,upload,view,del,onDelete:f=>LIS.push(f),kindOf,doc:id=>DOCS[id]||null,remember:m=>{if(m&&m.id)DOCS[m.id]=m}};
+
+const css=document.createElement('style');css.textContent=`.chatt{flex:none;display:grid;place-items:center;width:40px;height:40px;margin-right:6px;border:0;border-radius:50%;background:var(--surface2);color:var(--ink);cursor:pointer}.chatt svg{width:20px;height:20px}
+.chbub.media{padding:4px;display:grid;gap:4px;max-width:min(260px,70vw)}.chcap{padding:2px 8px 4px}
+.chmedia{position:relative;display:block;width:100%;max-width:252px;max-height:320px;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--surface2);cursor:pointer}.chmedia img{display:block;width:100%;height:100%;object-fit:cover}
+.chplay{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.66);color:#fff;font-size:12px;font-weight:600}
+.chatt-ph{display:block;padding:18px 14px;border-radius:12px;background:var(--surface2);color:var(--ink2);font-size:14px}
+.vload{position:relative}.vspin{position:absolute;inset:auto 0 12px;margin:auto;width:max-content;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;font-size:14px}
+#mprog-b{width:100%;height:10px;margin:14px 0 4px;accent-color:var(--brand)}
+.phb{position:relative}.phb .chplay{left:6px;bottom:6px}`;
+document.head.appendChild(css);
+})();
+
+</script>
+<script>
 /* Weekender web: crew features.
    - Ragers only: Discover shows Nightlife and Day Party unless you ask for everything (saved on this device).
    - Not our vibe: anyone can hide an event for the whole crew.        groups/<g>/hides/<uid>   {list:[{e,ts}]}
@@ -3665,11 +3892,11 @@ document.head.append(css);
 const W=window.W;if(!W||!W.hook||!W.filterBy)return;
 const {esc,I}=W;
 const RAGE=new Set(['Nightlife','Day Party']);
-const K={vibe:'weekender.web.vibe',auto:'weekender.web.autocheckin',seen:'weekender.web.invseen'};
+const K={vibe:'weekender.web.vibe',auto:'weekender.web.autocheckin',seen:'weekender.web.invseen',trip:'weekender.web.trip',share:'weekender.web.shareloc'};
 const HERE_MS=4*3600e3,NEAR_M=150,MAX_GIF=700*1024,MAX_DOC=880*1000;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 let FS=null,ME='',on=false,ALLV=ls.get(K.vibe)==='all',SHOWH=false;
-const HIDES={},INVS={},HERE={},MEDIA={},LOADING=new Set();
+const HIDES={},INVS={},HERE={},MEDIA={},MAT={},LOADING=new Set(),LIVE={};
 let seen=new Set();try{seen=new Set(JSON.parse(ls.get(K.seen)||'[]'))}catch(e){}
 const live=()=>!!(window.WEB_FS&&W.crewLink&&W.crewLink());
 const nm=u=>u===ME?'You':(window.WEB_FS&&WEB_FS.name(u))||W.who(u).n||'Someone';
@@ -3692,6 +3919,9 @@ async function start(){if(on||!live())return;on=true;
   const grab=(kind,into)=>FS.collection(kind).onSnapshot(s=>{const m={};s.forEach(d=>{const l=d.data()&&d.data().list;if(Array.isArray(l))m[d.id]=l.filter(x=>x&&typeof x==='object'&&typeof x.e==='string')});
    for(const k in into)delete into[k];Object.assign(into,m);paint()},e=>console.warn('[crew]',kind,e&&e.code));
   grab('hides',HIDES);grab('invites',INVS);grab('here',HERE);
+  FS.collection('live').onSnapshot(s=>{const m={};s.forEach(d=>{const x=d.data();if(x&&typeof x.e==='string'&&typeof x.lat==='number'&&typeof x.lon==='number'&&typeof x.at==='number'&&typeof x.until==='number')m[d.id]=x});
+   for(const k in LIVE)delete LIVE[k];Object.assign(LIVE,m);paint()},e=>console.warn('[crew] live',e&&e.code));
+  resumeTrip();
   auto();
  }catch(e){console.warn('[crew] start',e);on=false}}
 let pt=0;function paint(){clearTimeout(pt);pt=setTimeout(()=>{const t=W.topSheet&&W.topSheet();if(t)W.repaintTop();W.update()},60)}
@@ -3709,6 +3939,7 @@ const hiddenBy=eid=>Object.keys(HIDES).filter(u=>HIDES[u].some(x=>x.e===eid));
 W.filterBy(e=>SHOWH||!hiddenBy(e.id).length||mineSt(e)==='going'||mineSt(e)==='maybe');
 const nHidden=()=>W.EV.filter(e=>!past(e)&&hiddenBy(e.id).length).length;
 async function hide(eid,undo){
+ try{window.WEB_BRAIN&&WEB_BRAIN.signal(undo?'unhide':'hide',eid)}catch(e){}
  const l=mine(HIDES).filter(x=>x.e!==eid);if(!undo){l.unshift({e:eid,ts:Date.now()});if(l.length>100)l.length=100}
  HIDES[ME]=l;paint();
  try{await save('hides',l);
@@ -3753,33 +3984,77 @@ const startMs=e=>W.evStart(e).getTime();
    eta in minutes. One entry per event: arriving replaces being on the way. */
 const canHere=e=>{if(past(e))return false;const s=W.status(e);return s==='live'||startMs(e)-Date.now()<=60*60e3};
 const canWay=e=>{if(past(e))return false;const s=W.status(e);return s==='live'||startMs(e)-Date.now()<=3*3600e3};
-const isHere=x=>x.s!=='way'&&Date.now()-x.ts<HERE_MS;
+const isHere=x=>!x.s&&Date.now()-x.ts<HERE_MS;
+const isHome=x=>x.s==='home'&&Date.now()-x.ts<10*3600e3;
+const wasHere=x=>!x.s&&Date.now()-x.ts<14*3600e3;
+const keep=x=>isHere(x)||isWay(x)||isHome(x)||wasHere(x);
+/* A newer "made it home" ends every earlier check-in and trip for that person. */
+const homeAfter=(u,x)=>(HERE[u]||[]).some(y=>isHome(y)&&y.ts>x.ts);
 const etaMs=x=>x.ts+(+x.eta||0)*60e3;
 const isWay=x=>x.s==='way'&&Date.now()<x.ts+(Math.min(+x.eta||30,120)+60)*60e3;
-const hereAt=eid=>Object.keys(HERE).filter(u=>HERE[u].some(x=>x.e===eid&&isHere(x)));
-const wayTo=eid=>Object.keys(HERE).filter(u=>!HERE[u].some(x=>x.e===eid&&isHere(x))&&HERE[u].some(x=>x.e===eid&&isWay(x)));
+const hereAt=eid=>Object.keys(HERE).filter(u=>HERE[u].some(x=>x.e===eid&&isHere(x)&&!homeAfter(u,x)));
+const wayTo=eid=>Object.keys(HERE).filter(u=>!hereAt(eid).includes(u)&&HERE[u].some(x=>x.e===eid&&isWay(x)&&!homeAfter(u,x)));
 const meHere=eid=>(HERE[ME]||[]).some(x=>x.e===eid&&isHere(x));
 const myWay=eid=>(HERE[ME]||[]).find(x=>x.e===eid&&isWay(x));
 const wayTxt=x=>+x.eta?`about ${t12(etaMs(x))}`:`left ${t12(x.ts)}`;
+const liveTxt=x=>{const old=Date.now()-x.at>10*60e3;return (x.eta&&!old?`about ${x.eta} min away (${mi(x.dist)})`:x.dist!=null?`${mi(x.dist)} away`:'sharing location')+` · updated ${agoS(x.at)}`};
 async function setStatus(eid,entry,msg,undo){
  const e=W.E(eid);if(!e)return;start();
  const prev=mine(HERE).find(x=>x.e===eid&&(isHere(x)||isWay(x)));
- const l=mine(HERE).filter(x=>x.e!==eid&&(isHere(x)||isWay(x)));if(entry)l.unshift({e:eid,ts:Date.now(),...entry});if(l.length>20)l.length=20;
+ const l=mine(HERE).filter(x=>x.e!==eid&&keep(x));if(entry)l.unshift({e:eid,ts:Date.now(),...entry});if(l.length>20)l.length=20;
  HERE[ME]=l;paint();
  try{await save('here',l);if(msg)W.snack(msg,undo?{l:'Undo',fn:()=>setStatus(eid,prev?(({e,ts,...r})=>r)(prev):null,prev?'':'Cleared')}:undefined)}
  catch(x){W.snack('Couldn’t save. Check your connection and try again.')}
 }
-function checkIn(eid,on,auto){const e=W.E(eid);if(!e)return;
+function checkIn(eid,on,auto){const e=W.E(eid);if(!e)return;if(on)try{window.WEB_BRAIN&&WEB_BRAIN.signal('checkin',eid)}catch(x){}
  return setStatus(eid,on?(auto?{a:1}:{}):null,on?`${auto?'You’re at ':'Checked in at '}${e.title}. Your crew can see it.`:'Checked out',on)}
+const shareOn=()=>!!navigator.geolocation&&ls.get(K.share)!=='0';
 function openWay(eid){const e=W.E(eid);if(!e)return;start();
- W.openSheet('way:'+eid,()=>{const w=myWay(eid);
-  return {title:'On my way',body:`<p class="meta">Tell the crew when to expect you at ${esc(e.title)}. Nothing tracks your location.</p><h3 class="lbl">I’ll be there in</h3><div class="chips wrap" role="group" aria-label="Arriving in">${[[10,'10 min'],[20,'20 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour'],[0,'Not sure']].map(([m,l])=>`<button class="chip" data-a="way-go" data-id="${esc(eid)}" data-v="${m}" data-k="way-${m}" aria-pressed="${!!w&&(+w.eta||0)===m}">${l}</button>`).join('')}</div>${w?`<p class="fine">Right now your crew sees you on the way, ${esc(wayTxt(w))}. Pick a new time to change it.</p>`:''}`,
-   foot:w?`<button class="btn sec full" data-a="way-stop" data-id="${esc(eid)}" data-k="way-stop">Not going anymore</button>`:''}})}
+ W.openSheet('way:'+eid,()=>{const w=myWay(eid),tr=TRIP&&TRIP.e===eid,mapped=!!(window.WEB_VENUES&&WEB_VENUES.coords(e));
+  const sw=navigator.geolocation?`<div class="swrow"><label for="way-share"><b>Share my live location</b><span class="meta">${mapped?'Your crew sees how far away you are and when you’ll get there.':'Your crew sees where you are on a map.'} Stops when you arrive.</span></label><button id="way-share" class="sw" role="switch" aria-checked="${tr||shareOn()}" data-a="way-share" data-id="${esc(eid)}" data-k="way-share"></button></div>`:'';
+  const status=tr?`<p class="tripnote">${I.pin}<span><b>Sharing your location</b><span class="meta">${TRIP.last?`${TRIP.last.eta?`About ${TRIP.last.eta} min away · `:''}updated ${esc(agoS(TRIP.last.at))}`:'Finding you…'}. Keep Weekender open on your way: phones pause location when you leave the app.</span></span></p>`:'';
+  return {title:'On my way',body:`<p class="meta">Tell the crew when to expect you at ${esc(e.title)}.</p>${status}<h3 class="lbl">I’ll be there in</h3><div class="chips wrap" role="group" aria-label="Arriving in">${[[10,'10 min'],[20,'20 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour'],[0,'Not sure']].map(([m,l])=>`<button class="chip" data-a="way-go" data-id="${esc(eid)}" data-v="${m}" data-k="way-${m}" aria-pressed="${!!w&&(+w.eta||0)===m}">${l}</button>`).join('')}</div>${sw}${w?`<p class="fine">Right now your crew sees you on the way, ${esc(tr&&TRIP.last&&TRIP.last.eta?`about ${TRIP.last.eta} min away`:wayTxt(w))}. Pick a new time to change it.</p>`:''}<p class="fine">Only your crew sees your location, and only until you arrive, stop sharing, or 3 hours pass.</p>`,
+   foot:w||tr?`<div class="pair">${tr?`<button class="btn sec" data-a="trip-stop" data-k="trip-stop">Stop sharing</button>`:''}<button class="btn sec${tr?'':' full'}" data-a="way-stop" data-id="${esc(eid)}" data-k="way-stop">Not going anymore</button></div>`:''}})}
 W.on('way-open',el=>openWay(el.dataset.id));
+W.on('way-share',el=>{const eid=el.dataset.id,on=el.getAttribute('aria-checked')!=='true';ls.set(K.share,on?'1':'0');
+ if(!on&&TRIP&&TRIP.e===eid)stopTrip('Stopped sharing your location');else if(on&&myWay(eid))startTrip(eid);W.repaintTop()});
 W.on('way-go',el=>{const eid=el.dataset.id,m=Math.max(0,Math.min(120,+el.dataset.v||0)),e=W.E(eid);W.closeTop();
  setStatus(eid,{s:'way',...(m?{eta:m}:{})},`Your crew knows you’re on the way${m?`, about ${t12(Date.now()+m*60e3)}`:''}.`,true);
- if(autoOn())setTimeout(auto,1000)});
-W.on('way-stop',el=>{W.closeTop();setStatus(el.dataset.id,null,'Cleared. Your crew won’t see you on the way.')});
+ if(shareOn())startTrip(eid);else if(autoOn())setTimeout(auto,1000)});
+W.on('way-stop',el=>{W.closeTop();if(TRIP)stopTrip();setStatus(el.dataset.id,null,'Cleared. Your crew won’t see you on the way.')});
+W.on('trip-stop',()=>{stopTrip('Stopped sharing your location. Your crew still sees you’re on the way.');W.repaintTop()});
+
+/* ---------- live location while on the way ----------
+   Opt-in per trip. Only while Weekender is open (phones stop web apps' location in the background).
+   groups/<g>/live/<uid> {e, lat, lon, acc, at, until, eta?, dist?}: rounded to about 10 m, deleted on arrival or stop. */
+let TRIP=null,WATCH=null,LASTW=0,LASTP=null;
+const agoS=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?'just now':m===1?'1 min ago':m<60?m+' min ago':'over an hour ago'};
+const mi=m=>m<160?Math.round(m*3.281)+' ft':(m/1609.34).toFixed(m<16093?1:0)+' mi';
+const mapUrl=(x,label)=>W.platform==='ios'?`https://maps.apple.com/?ll=${x.lat},${x.lon}&q=${encodeURIComponent(label)}`:`https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}`;
+const liveOf=(u,eid)=>{const x=LIVE[u];return x&&x.e===eid&&Date.now()<x.until&&Date.now()-x.at<45*60e3?x:null};
+function startTrip(eid){const e=W.E(eid);if(!e||!navigator.geolocation||!FS)return;
+ TRIP={e:eid,until:Date.now()+Math.min(3*3600e3-60e3,Math.max(2*3600e3,W.evStart(e).getTime()-Date.now()+3600e3)),spd:0,last:null};
+ ls.set(K.trip,JSON.stringify({e:TRIP.e,until:TRIP.until}));watch();paint()}
+function resumeTrip(){let t=null;try{t=JSON.parse(ls.get(K.trip)||'null')}catch(e){}
+ if(t&&t.e&&Date.now()<t.until&&W.E(t.e)&&!past(W.E(t.e))&&myWay(t.e)){TRIP={e:t.e,until:t.until,spd:0,last:null};watch()}else if(t)stopTrip()}
+function watch(){if(!TRIP||WATCH!=null||document.hidden)return;
+ WATCH=navigator.geolocation.watchPosition(onFix,err=>{if(err&&err.code===1){stopTrip('Location is blocked for Weekender. Your crew still sees you’re on the way.')}},{enableHighAccuracy:true,maximumAge:10e3,timeout:30e3})}
+function unwatch(){if(WATCH!=null){try{navigator.geolocation.clearWatch(WATCH)}catch(e){}WATCH=null}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)unwatch();else if(TRIP)watch()});
+async function stopTrip(msg){unwatch();const had=!!TRIP;TRIP=null;try{localStorage.removeItem(K.trip)}catch(e){}
+ if(FS)try{await FS.collection('live').doc(ME).delete()}catch(e){}delete LIVE[ME];if(had&&msg)W.snack(msg);paint()}
+function onFix(p){if(!TRIP)return;const e=W.E(TRIP.e);if(!e||past(e)||Date.now()>TRIP.until||!myWay(TRIP.e)){stopTrip();return}
+ const c=p.coords,me={lat:c.latitude,lon:c.longitude},acc=c.accuracy||999,now=Date.now();if(acc>500)return;
+ if(LASTP&&now-LASTP.t>4e3){const v=typeof c.speed==='number'&&c.speed>=0?c.speed:dist(LASTP,me)/((now-LASTP.t)/1000);if(v<60)TRIP.spd=TRIP.spd?TRIP.spd*.7+v*.3:v}
+ const moved=LASTP?dist(LASTP,me):1e9;LASTP={...me,t:now};
+ const dest=window.WEB_VENUES&&WEB_VENUES.coords(e),d=dest?dist(me,dest):null;
+ if(d!=null&&d<=Math.max(NEAR_M,Math.min(acc,250))){stopTrip();checkIn(TRIP?TRIP.e:e.id,true,true);return}
+ let eta=null;if(d!=null){const v=TRIP.spd>2.5?Math.min(Math.max(TRIP.spd,6),20):d>2500?10:1.3;eta=Math.max(1,Math.round(d*1.35/v/60))}
+ const doc={e:TRIP.e,lat:Math.round(me.lat*1e4)/1e4,lon:Math.round(me.lon*1e4)/1e4,acc:Math.round(acc),at:now,until:TRIP.until,...(eta!=null?{eta,dist:Math.round(d)}:{})};
+ TRIP.last=doc;
+ if(now-LASTW>=45e3||(moved>120&&now-LASTW>=15e3)||!LIVE[ME]){LASTW=now;LIVE[ME]=doc;FS.collection('live').doc(ME).set(doc).catch(()=>{});paint()}
+}
+if(window.WEB_FS&&WEB_FS.signOut){const so=WEB_FS.signOut;WEB_FS.signOut=async function(...a){try{await stopTrip()}catch(e){}return so.apply(this,a)}}
 /* Automatic: only while the app is open (phones don't give web apps location in the background), only for plans
    you said Going to, and only your check-in leaves the phone, never the location. */
 let autoT=0,lastFix=0;
@@ -3809,12 +4084,12 @@ const hereBody=()=>{const C=W.EV.filter(e=>!past(e)&&window.WEB_VENUES&&WEB_VENU
  <p class="fine">${C} of this weekend’s events have a mapped venue. You can always tap I’m here on an event instead. Heading out? Tap On my way so the crew knows when to expect you.</p>`};
 W.youRow({key:'checkin',label:'Check-ins',title:'Check-ins',icon:I.pin,sub:()=>autoOn()?'Automatic while the app is open':'Tap I’m here at a plan',render:hereBody});
 W.on('ci-auto',()=>setAuto(!autoOn()));
-W.on('ci-here',el=>checkIn(el.dataset.id,true));
+W.on('ci-here',el=>{if(TRIP&&TRIP.e===el.dataset.id)stopTrip();checkIn(el.dataset.id,true)});
 W.on('ci-out',el=>checkIn(el.dataset.id,false));
 
 /* ---------- photos and GIFs ---------- */
 async function loadMedia(eid,force){
- if(!FS||LOADING.has(eid)||(MEDIA[eid]&&!force))return;LOADING.add(eid);
+ if(!FS||LOADING.has(eid)||(MEDIA[eid]&&!force))return;LOADING.add(eid);MAT[eid]=Date.now();
  try{const s=await FS.collection('media').where('e','==',eid).get();const L=[];s.forEach(d=>{const x=d.data();if(x&&typeof x.d==='string'&&/^data:image\/(jpeg|webp|png|gif);base64,/.test(x.d))L.push({id:d.id,...x})});
   MEDIA[eid]=L.sort((a,b)=>(b.ts||0)-(a.ts||0))}
  catch(e){MEDIA[eid]=MEDIA[eid]||[];console.warn('[media]',e&&e.code)}
@@ -3831,32 +4106,27 @@ async function shrink(f){
 }
 let UP='';
 async function addMedia(eid,f){
- if(!f)return;if(!FS){W.snack('Open your crew link to add photos.');return}
- if(!/^image\//.test(f.type)){W.snack(/^video\//.test(f.type)?'Videos aren’t supported yet. Photos and GIFs work.':'Pick a photo or a GIF.');return}
+ if(!f)return;if(!window.WEB_MEDIA){W.snack('Couldn’t add that. Reload and try again.');return}
  UP=eid;W.repaintTop();
- try{let x;
-  if(f.type==='image/gif'){if(f.size>MAX_GIF)throw Object.assign(new Error('gif'),{gif:1});x={d:await readAs(f),w:0,h:0,t:'gif'}}
-  else x={...await shrink(f),t:'photo'};
-  const id=rid(),doc={by:ME,e:eid,t:x.t,d:x.d,w:x.w,h:x.h,ts:Date.now()};
-  await FS.collection('media').doc(id).set(doc);
-  MEDIA[eid]=[{id,...doc},...(MEDIA[eid]||[])];W.snack(x.t==='gif'?'GIF added':'Photo added. Your crew can see it.');
- }catch(e){W.snack(e&&e.gif?'That GIF is too big. GIFs up to 700 KB fit.':'Couldn’t add that. Try another photo.')}
+ const m=await WEB_MEDIA.upload(f,eid);
+ if(m){MEDIA[eid]=[m,...(MEDIA[eid]||[])];W.snack(m.t==='gif'?'GIF added':m.t==='video'?'Video added. Your crew can see it.':'Photo added. Your crew can see it.')}
  UP='';W.repaintTop();
 }
 W.onChange('ph-file',el=>{const f=el.files&&el.files[0];el.value='';addMedia(el.dataset.id,f)});
-W.on('ph-pick',el=>{const i=document.getElementById('phf-'+el.dataset.id);i&&i.click()});
-W.on('ph-open',el=>{const eid=el.dataset.id,m=(MEDIA[eid]||[]).find(x=>x.id===el.dataset.v);if(!m)return;
- W.openSheet('ph:'+m.id,()=>({title:(m.t==='gif'?'GIF':'Photo')+' by '+nm(m.by),body:`<img class="phbig" src="${esc(m.d)}" alt="${m.t==='gif'?'GIF':'Photo'} from ${esc(nm(m.by))} at ${esc((W.E(eid)||{}).title||'')}"><p class="meta">${esc(t12(m.ts))}</p>`,
-  foot:m.by===ME?`<button class="btn sec full" data-a="ph-del" data-id="${esc(eid)}" data-v="${esc(m.id)}" data-k="phd">${I.trash}Delete</button>`:''}))});
-W.on('ph-del',async el=>{const eid=el.dataset.id,id=el.dataset.v;try{await FS.collection('media').doc(id).delete();MEDIA[eid]=(MEDIA[eid]||[]).filter(x=>x.id!==id);W.closeTop();W.snack('Deleted');W.repaintTop()}catch(e){W.snack('Couldn’t delete. Try again.')}});
+W.on('ph-pick',el=>{window.WEB_MEDIA&&WEB_MEDIA.prime();const i=document.getElementById('phf-'+el.dataset.id);i&&i.click()});
+W.on('ph-open',el=>{const eid=el.dataset.id,m=(MEDIA[eid]||[]).find(x=>x.id===el.dataset.v);if(m&&window.WEB_MEDIA)WEB_MEDIA.view(m)});
+if(window.WEB_MEDIA)WEB_MEDIA.onDelete(id=>{for(const k in MEDIA)MEDIA[k]=MEDIA[k].filter(x=>x.id!==id);paint()});
 
 /* ---------- where it shows ---------- */
 W.hook('discoverSections',()=>{
  const out=[];
  if(live()){start();
  for(const x of fresh().slice(0,3)){const e=W.E(x.e);out.push(`<div class="inst cinv"><span class="avs" aria-hidden="true">${W.av(x.by,'sm')}</span><div class="inst-t"><b>${esc(fst(x.by))} invited you</b><span class="meta">${esc(e.title)} · ${esc(W.D(e.date).s)} ${esc(W.tm(e))}</span></div><a class="btn pri sm" href="#event-${esc(e.id)}" data-a="cinv-seen" data-v="${esc(x.id)}" data-k="civ-${esc(x.id)}">View</a><button class="icon-btn ghost" data-a="cinv-x" data-v="${esc(x.id)}" data-k="cix-${esc(x.id)}" aria-label="Dismiss invite to ${esc(e.title)}">${I.close}</button></div>`)}
- const H=[];for(const u in HERE)for(const x of HERE[u]){const e=W.E(x.e);if(!e||past(e))continue;if(isHere(x))H.push({u,e,x,here:1});else if(isWay(x)&&!hereAt(e.id).includes(u))H.push({u,e,x,here:0})}
- const line=h=>`<b>${esc(fst(h.u))}</b> ${h.u===ME?'are':'is'} ${h.here?'at':'on the way to'} ${esc(h.e.title)}<span class="meta"> · ${esc(h.here?'since '+t12(h.x.ts):wayTxt(h.x))}</span>`;
+ const H=[];for(const u in HERE)for(const x of HERE[u]){const e=W.E(x.e);if(!e||past(e)||homeAfter(u,x))continue;if(isHere(x))H.push({u,e,x,here:1});else if(isWay(x)&&!hereAt(e.id).includes(u))H.push({u,e,x,here:0})}
+ const line=h=>{const lv=!h.here&&liveOf(h.u,h.e.id);return `<b>${esc(fst(h.u))}</b> ${h.u===ME?'are':'is'} ${h.here?'at':'on the way to'} ${esc(h.e.title)}<span class="meta"> · ${esc(h.here?'since '+t12(h.x.ts):lv?liveTxt(lv):wayTxt(h.x))}</span>`};
+ const LN=lastNight();if(LN&&!homeDone()[LN.e.id])out.push(`<div class="inst homeq"><div class="inst-t"><b>Made it home?</b><span class="meta">Let the crew know you got back from ${esc(LN.e.title)}.</span></div><button type="button" class="btn sm pri" data-a="home-safe" data-id="${esc(LN.e.id)}" data-k="home-safe">I’m home</button><button type="button" class="linkbtn" data-a="home-skip" data-id="${esc(LN.e.id)}" data-k="home-skip">Not yet</button></div>`);
+ const HM=homeLines().slice(0,4);
+ if(HM.length)out.push(`<p class="vibeline homeline">${HM.map(h=>`<span class="hmi">${avOf(h.u,'xs')}<span><b>${esc(fst(h.u))}</b> made it home · ${esc(t12(h.x.ts))}</span></span>`).join('')}</p>`);
  if(H.length)out.push(`<div class="herebar"><h2 class="lbl">Crew out now</h2><ul>${H.sort((a,b)=>b.here-a.here||b.x.ts-a.x.ts).slice(0,6).map(h=>`<li><a href="#event-${esc(h.e.id)}" data-k="hn-${esc(h.u)}-${esc(h.e.id)}">${avOf(h.u,'sm')}<span>${line(h)}</span></a></li>`).join('')}</ul></div>`);
  }
  const lines=[];
@@ -3883,7 +4153,8 @@ W.hook('eventRowExtras',e=>{const h=live()?hereAt(e.id):[],w=live()?wayTo(e.id):
 W.hook('eventNotes',e=>{if(!live())return '';start();const out=[];
  const inv=incoming().filter(x=>x.e===e.id);if(inv.length){const ids=inv.map(x=>x.id);setTimeout(()=>markSeen(ids),0);out.push(`<p class="cnote">${I.userPlus}${esc(names([...new Set(inv.map(x=>x.by))]))} invited you</p>`)}
  const h=hereAt(e.id);if(h.length)out.push(`<p class="cnote here">${I.pin}${h.length===1&&h[0]===ME?'You’re':esc(names(h))+(h.length===1?' is':' are')} here now</p>`);
- for(const u of wayTo(e.id).slice(0,4)){const x=HERE[u].find(y=>y.e===e.id&&isWay(y));out.push(`<p class="cnote">${I.clock}${u===ME?'You’re':esc(fst(u))+' is'} on the way · ${esc(wayTxt(x))}</p>`)}
+ for(const u of wayTo(e.id).slice(0,4)){const x=HERE[u].find(y=>y.e===e.id&&isWay(y)),lv=liveOf(u,e.id);
+  out.push(`<p class="cnote">${I.clock}<span>${u===ME?'You’re':esc(fst(u))+' is'} on the way · ${esc(lv?liveTxt(lv):wayTxt(x))}${lv?` <a class="lnk" href="${esc(mapUrl(lv,fst(u)))}" target="_blank" rel="noopener">Map${I.ext}</a>`:''}</span></p>`)}
  const hb=hiddenBy(e.id);if(hb.length)out.push(`<p class="cnote">${esc(names(hb))} marked this not our vibe</p>`);
  return out.join('')});
 W.hook('eventActions',e=>{if(!live()||past(e))return '';const b=[];
@@ -3896,18 +4167,42 @@ function goBtns(e){if(!live()||past(e))return '';const b=[];
  if(canHere(e))b.push(`<button class="btn sec sm" data-a="ci-here" data-id="${esc(e.id)}" data-k="ci-here">${I.pin}I’m here</button>`);
  return b.join('')}
 W.hook('planActions',e=>goBtns(e));
+/* ---------- Made it home ----------
+   After a night out (you checked in somewhere in the last 14 hours, and it ended or you've been there 90+ minutes),
+   Discover asks if you made it home. One tap tells the crew. Stored as a 'here' entry {e, ts, s:'home'}. */
+const lastNight=()=>{const L=mine(HERE);const x=L.filter(wasHere).sort((a,b)=>b.ts-a.ts)[0];if(!x||homeAfter(ME,x))return null;const e=W.E(x.e);if(!e)return null;
+ return past(e)||Date.now()-x.ts>90*60e3?{x,e}:null};
+const homeDone=()=>{try{return JSON.parse(ls.get('weekender.web.homeskip')||'{}')}catch(e){return {}}};
+async function goHome(eid){if(TRIP)stopTrip();const L=mine(HERE).filter(x=>keep(x)&&!isHere(x)&&!isWay(x)&&!isHome(x)&&x.e!==eid);L.unshift({e:eid,ts:Date.now(),s:'home'});if(L.length>20)L.length=20;HERE[ME]=L;paint();
+ try{await save('here',L);W.snack('Your crew knows you made it home.')}catch(e){W.snack('Couldn’t save. Check your connection and try again.')}}
+W.on('home-safe',el=>goHome(el.dataset.id));
+/* A different account signed in on this phone: drop the last person's trip and prompts (their location doc expires on its own). */
+W.listen('account',()=>{unwatch();TRIP=null;['weekender.web.trip','weekender.web.homeskip',K.seen,K.auto,K.share].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})});
+W.on('home-skip',el=>{const d=homeDone();d[el.dataset.id]=Date.now();ls.set('weekender.web.homeskip',JSON.stringify(d));paint()});
+const homeLines=()=>{const out=[];for(const u in HERE){if(u===ME)continue;for(const x of HERE[u])if(isHome(x)){const e=W.E(x.e);out.push({u,e,x})}}return out.sort((a,b)=>b.x.ts-a.x.ts)};
+/* For the assistant (web/brain.js): who's out, and what the crew hid. */
+window.WEB_CREW={hidden:eid=>hiddenBy(eid).length>0,
+ /* "Find more like this" for a category Ragers only hides: show everything. */
+ showCat:cat=>{if(!ALLV&&!dateOn()&&!RAGE.has(cat))setVibe(true)},
+ out:()=>{const H=[];for(const u in HERE)for(const x of HERE[u]){const e=W.E(x.e);if(!e||past(e)||homeAfter(u,x))continue;const lv=liveOf(u,e.id);
+   if(isHere(x))H.push({u,name:fst(u),e,here:true,txt:'since '+t12(x.ts)});else if(isWay(x)&&!hereAt(e.id).includes(u))H.push({u,name:fst(u),e,here:false,txt:lv?liveTxt(lv):wayTxt(x)})}return H},
+ names:()=>{const m={};if(window.WEB_FS&&WEB_FS.people)for(const u of WEB_FS.people())m[u]=nm(u);return m}};
 W.on('cr-hide',el=>hide(el.dataset.id,false));
 W.on('cr-unhide',el=>hide(el.dataset.id,true));
 W.hook('eventSections',e=>{if(!live())return '';start();
- if(FS&&!MEDIA[e.id])loadMedia(e.id);
+ if(FS&&(!MEDIA[e.id]||Date.now()-(MAT[e.id]||0)>60e3))loadMedia(e.id,!!MEDIA[e.id]);
  const L=MEDIA[e.id],busy=UP===e.id;
- const grid=!L?'<p class="meta">Loading photos…</p>':L.length?`<ul class="phgrid">${L.slice(0,30).map(m=>`<li><button type="button" class="phb" data-a="ph-open" data-id="${esc(e.id)}" data-v="${esc(m.id)}" data-k="pho-${esc(m.id)}" aria-haspopup="dialog"><img src="${esc(m.d)}" alt="${m.t==='gif'?'GIF':'Photo'} from ${esc(nm(m.by))}" loading="lazy"></button></li>`).join('')}</ul>`:`<p class="meta">${past(e)?'No photos from this one.':'Nobody’s posted yet. Add the first photo or GIF.'}</p>`;
- return `<section class="card phs" aria-labelledby="ph-h-${esc(e.id)}"><div class="crew-h"><h3 class="lbl" id="ph-h-${esc(e.id)}">Photos${L&&L.length?` <span class="meta">${L.length}</span>`:''}</h3><button class="btn sec sm" data-a="ph-pick" data-id="${esc(e.id)}" data-k="ph-pick"${busy?' disabled':''}>${busy?'Adding…':I.plus+'Photo or GIF'}</button></div>
- <input id="phf-${esc(e.id)}" type="file" accept="image/*" hidden data-c="ph-file" data-id="${esc(e.id)}" tabindex="-1" aria-hidden="true">${grid}<p class="fine">Only your crew sees these.</p></section>`});
+ const grid=!L?'<p class="meta">Loading photos…</p>':L.length?`<ul class="phgrid">${L.slice(0,30).map(m=>`<li><button type="button" class="phb" data-a="ph-open" data-id="${esc(e.id)}" data-v="${esc(m.id)}" data-k="pho-${esc(m.id)}" aria-haspopup="dialog"><img src="${esc(m.d)}" alt="${m.t==='gif'?'GIF':m.t==='video'?'Video':'Photo'} from ${esc(nm(m.by))}" loading="lazy">${m.t==='video'?`<span class="chplay" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>${Math.floor((m.dur||0)/60)}:${String(Math.round(m.dur||0)%60).padStart(2,'0')}</span>`:''}</button></li>`).join('')}</ul>`:`<p class="meta">${past(e)?'No photos from this one.':'Nobody’s posted yet. Add the first photo or video.'}</p>`;
+ return `<section class="card phs" aria-labelledby="ph-h-${esc(e.id)}"><div class="crew-h"><h3 class="lbl" id="ph-h-${esc(e.id)}">Photos${L&&L.length?` <span class="meta">${L.length}</span>`:''}</h3><button class="btn sec sm" data-a="ph-pick" data-id="${esc(e.id)}" data-k="ph-pick"${busy?' disabled':''}>${busy?'Adding…':I.plus+'Photo or video'}</button></div>
+ <input id="phf-${esc(e.id)}" type="file" accept="image/*,video/*" hidden data-c="ph-file" data-id="${esc(e.id)}" tabindex="-1" aria-hidden="true">${grid}<p class="fine">Only your crew sees these.</p></section>`});
 
 const css=document.createElement('style');css.textContent=`.vibeline{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin:10px 0 0;font-size:14px;color:var(--ink2)}.vibeline .linkbtn{margin-left:4px}
 .cinv .avs{flex:none}
+.homeq .btn{flex:none}.homeq .linkbtn{flex:none;margin-left:2px}
+.homeline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.homeline .hmi{display:inline-flex;align-items:center;gap:6px}.homeline .av{width:20px;height:20px;font-size:9px}
 .herebar{margin:14px 0 0}.herebar ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}.herebar a{display:flex;align-items:center;gap:10px;min-height:44px;color:inherit;text-decoration:none}.herebar a:hover b{text-decoration:underline}
+.tripnote{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:12px;border-radius:12px;background:var(--ok-bg);color:var(--ok-ink)}.tripnote>span{display:grid;gap:2px}.tripnote .meta{color:inherit;opacity:.85}.tripnote svg{flex:none;margin-top:2px}
+.cnote .lnk{display:inline-flex;align-items:center;gap:3px;margin-left:4px}.cnote .lnk svg{width:14px;height:14px}
 .pill.here{background:var(--ok-bg);color:var(--ok-ink)}.er-b .pill{margin-top:6px;margin-right:6px;font-size:12px;padding:3px 9px}
 .cnote{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:14px;font-weight:600}.cnote .i{width:18px;height:18px;flex:none}.cnote.here{color:var(--ok-ink)}
 .ck.off{opacity:.75}
@@ -3916,6 +4211,429 @@ const css=document.createElement('style');css.textContent=`.vibeline{display:fle
 document.head.append(css);
 W.listen&&W.listen('start',()=>start());
 start();
+})();
+
+</script>
+<script>
+/* Weekender web: the assistant ("Ask Weekender"), "For you" picks and "More like this".
+   Runs on the phone, no server and no outside AI service. It learns a taste profile from what the user does:
+   going +3, maybe +1.5, checked in +4, loved it +4, bought tickets +2, opened an event +0.25, asked about it +0.4,
+   hid it (Not our vibe) -4, "Not for me" on a pick -2.5. Weights fade with a 45-day half-life.
+   Stored only in this browser: localStorage 'weekender.brain' = {v:1, w:{feature:{v,t}}, mem:[past outings], nope:{eid:1}, seen:{eid:day}, onb}.
+   Exposes window.WEB_BRAIN = {signal, score, similar, ask}. */
+(()=>{
+'use strict';
+const W=window.W;if(!W)return;
+const {esc,I}=W;
+const KEY='weekender.brain',HL=45*864e5,DAYMS=864e5;
+const SPARK='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>';
+const MIC='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let B=load();
+function load(){try{const x=JSON.parse(ls.get(KEY)||'null');if(x&&x.v===1&&x.w&&typeof x.w==='object')return Object.assign({mem:[],nope:{},seen:{},onb:0,n:0},x)}catch(e){}return {v:1,w:{},mem:[],nope:{},seen:{},onb:0,n:0}}
+let st=0;const save=()=>{clearTimeout(st);st=setTimeout(()=>ls.set(KEY,JSON.stringify(B)),200)};
+const now=()=>Date.now();
+
+/* ---------- what an event is about ---------- */
+const TAGS=[
+ ['house','house music',/\bhouse\b(?! of)|deep house|tech house/i],
+ ['techno','techno',/techno/i],
+ ['edm','electronic',/\bedm\b|electronic|dubstep|bass music|drum ?(&|and|n) ?bass|\bdnb\b|trance|progressive|producers?\b|rave/i],
+ ['hiphop','hip-hop',/hip[- ]?hop|\brap(per)?\b|\btrap\b|drill\b/i],
+ ['rnb','R&B',/r&b|\br ?n ?b\b|\bsoul\b|slow jams/i],
+ ['latin','Latin',/latin|reggaet|salsa|bachata|cumbia|perreo|banda\b|tejano|baile/i],
+ ['country','country',/country|honky|two[- ]step|line danc|boots/i],
+ ['rock','rock and indie',/\brock\b|indie|punk|metal\b|\bemo\b|grunge/i],
+ ['pop','pop and throwbacks',/\bpop\b|throwback|2000s|y2k|\b90s\b|\b80s\b|taylor swift|beyonc|britney/i],
+ ['jazz','jazz and blues',/jazz|blues\b|swing danc/i],
+ ['live','live music',/live music|live band|concert|\btour\b|acoustic|singer/i],
+ ['drag','drag and queer nights',/\bdrag\b|lgbt|queer|\bpride\b|\bgay\b/i],
+ ['comedy','comedy',/comed|stand-?up|improv|funny/i],
+ ['karaoke','karaoke',/karaoke/i],
+ ['games','trivia and games',/trivia|bingo|game night|arcade|bowling|axe throw/i],
+ ['rooftop','rooftops',/rooftop|terrace|patio/i],
+ ['brunch','brunch',/brunch|mimosa|bottomless/i],
+ ['dayparty','day parties',/day party|daytime|day-?time|pool party|afternoon party/i],
+ ['holiday','holiday stuff',/holiday|christmas|xmas|santa|\belf\b|ugly sweater|grinch|jingle|ice skat|lights? walk|reindeer|tacky/i],
+ ['sports','sports',/game day|watch party|chiefs|royals|sporting kc|\bkc current\b|tailgate|fight night|\bufc\b|\bnfl\b|\bnba\b/i],
+ ['dance','dancing',/danc|nightclub|\bclub\b|dance floor/i],
+ ['chill','chill bars',/lounge|speakeasy|cocktail|wine bar|listening (room|bar)|vinyl|low-?key|chill/i],
+ ['art','art and markets',/\bart\b|gallery|market|pop-?up|makers?\b|vendors?|exhibit/i],
+ ['food','food',/\bfood\b|taco|bbq|barbecue|pizza|dinner|\beats\b|tasting|\bchef\b/i]
+];
+const TL=Object.fromEntries(TAGS.map(t=>[t[0],t[1]]));
+const short=v=>W.short?W.short(v):String(v||'').split(',')[0];
+const mins=e=>{const m=W.mins?W.mins(e.start||''):-1;return typeof m==='number'?m:-1};
+const tbucket=e=>{const m=mins(e);if(m<0)return '';if(m<5*60)return 'late';if(m<17*60)return 'day';if(m<21*60)return 'eve';return 'late'};
+const pbucket=e=>e.free?'free':e.price_min==null?'':e.price_min<=15?'cheap':e.price_min<=40?'mid':'high';
+const FC={};
+function feats(e){if(!e)return [];if(FC[e.id])return FC[e.id];const tx=[e.title,e.blurb,e.venue].join(' '),f=[];
+ if(e.cat)f.push('c:'+e.cat);if(e.venue)f.push('v:'+short(e.venue));if(e.neighborhood)f.push('n:'+e.neighborhood);
+ for(const [k,,re] of TAGS)if(re.test(tx))f.push('t:'+k);
+ if((e.cat==='Nightlife'||e.cat==='Day Party')&&!f.includes('t:dance'))f.push('t:dance');
+ const tb=tbucket(e);if(tb)f.push('h:'+tb);const pb=pbucket(e);if(pb)f.push('p:'+pb);
+ return FC[e.id]=f}
+const MULT={t:1,c:.7,v:.9,n:.45,h:.35,p:.35};
+const val=f=>{const x=B.w[f];if(!x)return 0;return x.v*Math.pow(.5,(now()-x.t)/HL)};
+function bump(f,s){const v=Math.max(-12,Math.min(12,val(f)+s));if(Math.abs(v)<.05)delete B.w[f];else B.w[f]={v:Math.round(v*100)/100,t:now()}}
+function learn(e,s){if(!e)return;const fs=feats(e);for(const f of fs)bump(f,s*(f[0]==='t'?1:f[0]==='v'?.8:.6));B.n=(B.n||0)+Math.abs(s);save()}
+function remember(e,how){if(!e)return;const i=B.mem.findIndex(m=>m.id===e.id),x={id:e.id,t:e.title,v:short(e.venue),c:e.cat,d:e.date,f:feats(e),h:how,ts:now()};
+ if(i>=0)B.mem[i]=x;else B.mem.unshift(x);if(B.mem.length>150)B.mem.length=150;save()}
+const forget=id=>{B.mem=B.mem.filter(m=>m.id!==id);save()};
+const mass=()=>Object.keys(B.w).reduce((a,f)=>a+Math.abs(val(f)),0);
+
+/* ---------- signals ---------- */
+const E=id=>W.E(id);
+function signal(kind,eid,x){const e=E(eid);if(!e)return;
+ switch(kind){
+  case 'going':learn(e,3);remember(e,'going');break;
+  case 'maybe':learn(e,1.5);break;
+  case 'ungo':learn(e,-1.5);if((B.mem.find(m=>m.id===eid)||{}).h==='going')forget(eid);break;
+  case 'checkin':learn(e,4);remember(e,'went');break;
+  case 'went':learn(e,3);remember(e,'went');break;
+  case 'loved':learn(e,4);remember(e,'loved');break;
+  case 'fine':learn(e,.5);break;
+  case 'meh':learn(e,-2.5);remember(e,'meh');break;
+  case 'bought':learn(e,2);remember(e,'going');break;
+  case 'invite':learn(e,1);break;
+  case 'msg':learn(e,.25);break;
+  case 'view':{const d=new Date().toDateString();if(B.seen[eid]===d)return;B.seen[eid]=d;const k=Object.keys(B.seen);if(k.length>300)delete B.seen[k[0]];learn(e,.25);break}
+  case 'hide':learn(e,-4);remember(e,'hid');break;
+  case 'unhide':learn(e,4);forget(eid);break;
+  case 'nope':B.nope[eid]=1;learn(e,-2.5);break;
+  case 'unnope':delete B.nope[eid];learn(e,2.5);break;
+  case 'more':learn(e,.6);break;
+ }}
+W.listen('rsvp',x=>{if(!x||x.who!=='me')return;signal(x.status==='going'?'going':x.status==='maybe'?'maybe':x.prev==='going'?'ungo':'',x.eid)});
+W.listen('went',x=>{if(x&&x.on)signal('went',x.eid)});
+W.listen('rate',x=>{if(x&&x.rating)signal(x.rating,x.eid)});
+W.listen('purchase',x=>x&&signal('bought',x.eid));
+W.listen('msg',x=>x&&signal('msg',x.eid));
+
+/* ---------- scoring ---------- */
+const past=e=>W.status(e)==='past';
+const mine=e=>{const r=W.S.rsvp[e.id];return r==='going'||r==='maybe'||(W.tix&&W.tix(e.id).length>0)};
+const crewHid=e=>!!(window.WEB_CREW&&WEB_CREW.hidden(e.id));
+function social(e){const c=W.crewOf(e.id)||{};let g=0,m=0;const names=[];for(const f in c){if(f==='me')continue;if(c[f]==='going'){g++;names.push(f)}else if(c[f]==='maybe')m++}return {g,m,names}}
+function score(e){const fs=feats(e);let t=0;const parts=[];
+ for(const f of fs){const v=val(f)*(MULT[f[0]]||.5);if(v){t+=v;parts.push([f,v])}}
+ t=t/Math.sqrt(Math.max(3,fs.length));
+ const so=social(e);let s=t+so.g*1.1+so.m*.45;
+ const cold=(B.n||0)<6;
+ if(e.cat==='Nightlife'||e.cat==='Day Party')s+=cold?.8:.3;   // the crew's default: ragers
+ if(e.cat==='Holiday'||e.cat==='Sports')s-=cold?.9:.3;
+ const h=(W.evStart(e)-W.now())/36e5;if(h>-1&&h<6)s+=.25;
+ return {s,t,parts:parts.sort((a,b)=>b[1]-a[1]),so}}
+function label(f){const k=f.slice(2);return f[0]==='t'?TL[k]||k:f[0]==='c'?k.toLowerCase():f[0]==='v'?k:f[0]==='n'?k:f[0]==='h'?{day:'daytime plans',eve:'early nights',late:'late nights'}[k]:{free:'free stuff',cheap:'cheap nights',mid:'mid-priced nights',high:'big nights'}[k]||k}
+const first=u=>{try{return W.first(u)}catch(e){return 'Someone'}};
+function why(e,sc){sc=sc||score(e);
+ if(sc.so.g>=2)return `${W.list(sc.so.names.slice(0,3).map(first))} ${sc.so.names.length>3?'and others ':''}are going`;
+ const fs=feats(e),dw=f=>f[0]==='v'?1.5:f[0]==='t'&&f!=='t:dance'?1:f[0]==='n'?.5:0;
+ const m=B.mem.filter(x=>x.id!==e.id&&(x.h==='going'||x.h==='went'||x.h==='loved')).map(x=>({x,n:x.f.filter(f=>fs.includes(f)).reduce((a,f)=>a+dw(f),0)})).sort((a,b)=>b.n-a.n)[0];
+ const top=sc.parts.find(p=>p[1]>.3&&(p[0][0]==='t'&&p[0]!=='t:dance'||p[0][0]==='v'))||sc.parts.find(p=>p[1]>.6&&(p[0][0]==='t'||p[0][0]==='c'));
+ if(m&&m.n>=1.5)return `Like ${m.x.t}, ${m.x.h==='going'?'which you’re going to':m.x.h==='loved'?'which you loved':'which you went to'}`;
+ if(top)return top[0][0]==='v'?`You like ${top[0].slice(2)}`:`Because you’re into ${label(top[0])}`;
+ if(sc.so.g===1)return `${first(sc.so.names[0])} is going`;
+ if(e.free)return 'Free';
+ return e.cat==='Nightlife'||e.cat==='Day Party'?'A good night out':'Something different';
+}
+const pool=()=>W.EV.filter(e=>!past(e)&&!B.nope[e.id]&&!crewHid(e));
+function picks(n,day){return pool().filter(e=>!mine(e)&&(!day||day==='all'||e.date===day)).map(e=>({e,sc:score(e)})).sort((a,b)=>b.sc.s-a.sc.s).slice(0,n)}
+
+/* ---------- similarity ---------- */
+const STOP=new Set('the a an and or of at in on for with to from by x ft feat featuring w is are be this that night nights party kc kansas city mo live presents present tour vs edition special event events show shows w/ & + -'.split(' '));
+const toks=s=>String(s||'').toLowerCase().replace(/[’']/g,'').split(/[^a-z0-9&]+/).filter(t=>t.length>2&&!STOP.has(t));
+let IDF=null;function idf(){if(IDF)return IDF;const df={},N=W.EV.length;for(const e of W.EV)for(const t of new Set(toks(e.title+' '+e.blurb)))df[t]=(df[t]||0)+1;IDF={};for(const t in df)IDF[t]=Math.log(1+N/df[t]);return IDF}
+const TV={};function tvec(e){if(TV[e.id])return TV[e.id];const d=idf(),v={};for(const t of toks(e.title+' '+e.blurb))v[t]=(v[t]||0)+(d[t]||1);return TV[e.id]=v}
+function cos(a,b){let d=0,na=0,nb=0;for(const k in a){na+=a[k]*a[k];if(b[k])d+=a[k]*b[k]}for(const k in b)nb+=b[k]*b[k];return na&&nb?d/Math.sqrt(na*nb):0}
+const FW={t:1.2,c:.6,v:1.4,n:.5,h:.3,p:.25};
+function fsim(A,Bf){let s=0,n=0;const all=new Set([...A,...Bf]);for(const f of all){const w=FW[f[0]]||.5;n+=w;if(A.includes(f)&&Bf.includes(f))s+=w}return n?s/n:0}
+function sim(a,b){return .7*fsim(feats(a),feats(b))+.3*cos(tvec(a),tvec(b))}
+function simReason(a,b){const A=feats(a),Bf=feats(b),sh=A.filter(f=>Bf.includes(f));const v=sh.find(f=>f[0]==='v'),t=sh.filter(f=>f[0]==='t'&&f!=='t:dance').map(label),n=sh.find(f=>f[0]==='n');
+ const bits=[];if(v)bits.push('Same venue');if(t.length)bits.push('Also '+t.slice(0,2).join(' and '));if(!v&&n)bits.push(n.slice(2));if(!bits.length){const c=sh.find(f=>f[0]==='c');if(c)bits.push('Also '+c.slice(2).toLowerCase())}return bits.join(' · ')||'Similar vibe'}
+function similar(e,n,feat){const out=[];for(const x of pool()){if(x.id===e.id)continue;const s=feat?fsim(feat,feats(x)):sim(e,x);if(s>.14)out.push({e:x,s})}return out.sort((a,b)=>b.s-a.s||score(b.e).s-score(a.e).s).slice(0,n)}
+
+/* ---------- understanding a question ---------- */
+const DAYS=W.DAYS||[];
+const dkey=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const today=()=>dkey(W.now());
+const inWk=k=>DAYS.some(d=>d.k===k);
+const dayName=k=>{const d=DAYS.find(x=>x.k===k);return d?d.l.split(',')[0]:k};
+const norm=q=>' '+String(q||'').toLowerCase().replace(/[’`]/g,"'").replace(/[?!.,]+/g,' ').replace(/\s+/g,' ').trim()+' ';
+const HOODS=()=>[...new Set(W.EV.map(e=>e.neighborhood).filter(Boolean))];
+const HALIAS={'p&l':'Power & Light District','p and l':'Power & Light District','power and light':'Power & Light District','power & light':'Power & Light District','west bottoms':'West Bottoms','crossroads':'Crossroads','river market':'River Market','westport':'Westport','midtown':'Midtown','downtown':'Downtown','northland':'Northland','18th and vine':'18th & Vine','18th & vine':'18th & Vine','plaza':'Country Club Plaza','waldo':'Waldo','kck':'Kansas City, KS','east bottoms':'East Bottoms','crown center':'Crown Center'};
+function parse(q){const s=norm(q),f={tags:[],not:[],day:null,tmin:null,tmax:null,pmax:null,free:false,hood:null,crew:false,date:false,food:false,drinks:false,near:false,age:null,cat:null,words:[]};
+ if(/ (tonight|this evening) /.test(s)){f.day=today();if(f.tmin==null)f.tmin=17*60}
+ else if(/ (today|now|right now|rn) /.test(s))f.day=today();
+ if(/ tomorrow /.test(s)){const t=new Date(W.now());t.setDate(t.getDate()+1);f.day=dkey(t)}
+ for(const [re,i] of [[/ (fri|friday)s? /,5],[/ (sat|saturday)s? /,6],[/ (sun|sunday)s? /,0]])if(re.test(s)){const d=DAYS.find(x=>new Date(x.k+'T12:00').getDay()===i);if(d)f.day=d.k}
+ if(f.day&&!inWk(f.day))f.day=null;
+ if(/ (late|late night|after hours|afterparty|after party|after-party|till close|til close) /.test(s))f.tmin=22*60;
+ if(/ (early|chill early) /.test(s))f.tmax=20*60;
+ if(/ (afternoon|daytime|during the day|day ?time) /.test(s)){f.tmax=17*60;f.tmin=null}
+ let m=s.match(/ after (\d{1,2})(?::(\d\d))? ?(am|pm)? /);if(m){let h=+m[1];if(!m[3]&&h<12&&h>=5)h+=12;if(m[3]==='pm'&&h<12)h+=12;f.tmin=h*60+(+m[2]||0)}
+ m=s.match(/ before (\d{1,2})(?::(\d\d))? ?(am|pm)? /);if(m){let h=+m[1];if(!m[3]&&h<12&&h>=5)h+=12;if(m[3]==='pm'&&h<12)h+=12;f.tmax=h*60+(+m[2]||0)}
+ if(/ (free|no cover|no charge) /.test(s))f.free=true;
+ if(/ (cheap|budget|broke|not expensive|inexpensive) /.test(s))f.pmax=15;
+ m=s.match(/ (under|less than|below|max|cheaper than|up to) \$?(\d+) /);if(m)f.pmax=+m[2];
+ m=s.match(/ \$(\d+) or less /);if(m)f.pmax=+m[1];
+ for(const [k,,re] of TAGS){const r=new RegExp('(?:not|no|without|skip|except|nothing|anything but) (?:any )?(?:'+re.source+')','i');if(r.test(s))f.not.push(k);else if(re.test(s))f.tags.push(k)}
+ if(/ (music|band|bands|concert) /.test(s)&&!f.tags.length)f.tags.push('live');
+ if(/ (club|clubs|clubbing|go out|going out|turn up|rage|ragers|party|parties|lit|dance|dancing) /.test(s)&&!f.tags.includes('dance')&&!f.not.includes('dance'))f.tags.push('dance');
+ if(/ (comedy|comedian|stand ?up) /.test(s))f.cat='Comedy';
+ for(const [a,h] of Object.entries(HALIAS))if(s.includes(' '+a+' ')&&HOODS().includes(h)){f.hood=h;break}
+ if(!f.hood)for(const h of HOODS())if(s.includes(' '+h.toLowerCase()+' ')){f.hood=h;break}
+ if(/ (friends|crew|everyone|my people|the squad|the group) (are |is )?(going|there|at) | where (everyone|the crew)| with (friends|the crew|my crew) /.test(s))f.crew=true;
+ if(/ (date|date night|romantic|first date) /.test(s))f.date=true;
+ if(/ (eat|food|hungry|dinner|grub|snack|snacks) /.test(s))f.food=true;
+ if(/ (drinks|cocktail|cocktails|bar|bars|a drink) /.test(s))f.drinks=true;
+ if(/ (near me|nearby|close by|closest|near here|walking distance|around me) /.test(s))f.near=true;
+ if(/ (18\+|18 and up|eighteen|under 21|not 21) /.test(s))f.age=18;
+ f.words=toks(s).filter(t=>!/^(tonight|today|tomorrow|friday|saturday|sunday|fri|sat|sun|late|early|free|cheap|under|less|than|after|before|music|something|anything|good|fun|whats|what|where|show|find|want|looking|going|best|plans?|night|weekend|any|some|places?|spot|spots|things?|todo|options?|around|near|nearby|crew|friends|everyone|please|thanks|recommend|suggest|give|need|hit|move|moves|vibe|vibes|lit|turn|dance|dancing|club|clubs|party|parties|date|drinks|bars?|eat|food|dinner|hungry|cocktails?|rage|ragers?|cover|charge|budget|broke|this|evening|hours|close|till|til)$/.test(t)&&!TAGS.some(x=>x[2].test(t)));
+ return f}
+const VEN=e=>window.WEB_VENUES&&WEB_VENUES.of?WEB_VENUES.of(e):null;
+const yes=(v,k)=>!!v&&v[k]==='yes';
+const NOTDATE=new Set(['club','arena']);
+const QX={techno:['edm','house'],house:['edm','techno'],edm:['house','techno'],hiphop:['rnb'],rnb:['hiphop','dance'],latin:['dance'],pop:['dance'],dayparty:['brunch','rooftop'],chill:['rooftop','jazz'],karaoke:['games'],live:['rock','jazz','country']};
+function fits(e,f,o){o=o||{};if(past(e))return false;
+ if(!o.nd&&f.day&&e.date!==f.day)return false;
+ const m=mins(e),mm=m>=0&&m<5*60?m+1440:m;
+ if(!o.nt&&f.tmin!=null&&m>=0&&mm<f.tmin)return false;
+ if(!o.nt&&f.tmax!=null&&m>=0&&mm>f.tmax)return false;
+ if(!o.np&&f.free&&!e.free)return false;
+ if(!o.np&&f.pmax!=null&&!e.free&&(e.price_min==null||e.price_min>f.pmax))return false;
+ const fs=feats(e);
+ if(f.not.some(k=>fs.includes('t:'+k)))return false;
+ if(!o.ntag&&f.tags.length&&!f.tags.some(k=>fs.includes('t:'+k)||o.x&&(QX[k]||[]).some(j=>fs.includes('t:'+j))))return false;
+ if(!o.ntag&&f.cat&&e.cat!==f.cat&&!fs.includes('t:comedy'))return false;
+ if(!o.ntag&&f.hood&&e.neighborhood!==f.hood)return false;
+ if(f.crew&&social(e).g+social(e).m===0)return false;
+ const v=VEN(e);
+ if(!o.ntag&&f.date&&!(v&&(yes(v,'food')||yes(v,'cocktails'))&&!NOTDATE.has(v.type)&&e.cat!=='Sports'))return false;
+ if(!o.ntag&&f.food&&!(yes(v,'food')||fs.includes('t:food')))return false;
+ if(!o.ntag&&f.drinks&&!(yes(v,'cocktails')||fs.includes('t:chill')))return false;
+ if(f.age===18&&/\b21\+|21 and (up|over)/i.test(e.blurb||''))return false;
+ return true}
+function textHit(e,words){if(!words.length)return 0;const h=(e.title+' '+e.venue+' '+(e.neighborhood||'')+' '+(e.blurb||'')).toLowerCase();let n=0;for(const w of words)if(h.includes(w))n++;return n/words.length}
+
+/* fuzzy match an event (this weekend or a remembered one) by name */
+function findEv(q){const w=toks(q);if(!w.length)return null;let best=null,bs=0;
+ for(const e of W.EV){const h=toks(e.title+' '+short(e.venue));let n=0;for(const t of w)if(h.some(x=>x===t||x.startsWith(t)&&t.length>3))n++;const s=n/w.length+(e.title.toLowerCase().includes(q.trim().toLowerCase())?1:0);if(s>bs){bs=s;best={e}}}
+ for(const m of B.mem){if(W.E(m.id))continue;const h=toks(m.t+' '+m.v);let n=0;for(const t of w)if(h.includes(t))n++;const s=n/w.length;if(s>bs){bs=s;best={m}}}
+ return bs>=.5?best:null}
+function findVenue(s){const names=new Set([...W.EV.map(e=>e.venue),...Object.keys((window.WDATA&&WDATA.VENUES)||{})]);let best=null;
+ for(const n of names){const k=short(n).toLowerCase().replace(/^the /,'');if(k.length>3&&s.includes(' '+k+' ')&&(!best||k.length>best.k.length))best={n,k}}
+ if(!best)return null;const v=(window.WDATA&&WDATA.VENUES||{})[best.n],L=pool().filter(e=>e.venue===best.n||short(e.venue)===short(best.n)).sort((a,b)=>W.evStart(a)-W.evStart(b));
+ return {text:`${short(best.n)}${v&&v.addr?' is at '+v.addr:''}.${L.length?` This weekend: ${W.list(L.slice(0,3).map(e=>e.title+' ('+W.D(e.date).s+' '+W.tm(e)+')'))}.`:' Nothing on there for the rest of this weekend.'}`,
+  cards:L.slice(0,4).map(e=>card(e,whenTxt(e))),acts:v&&v.addr?[{l:'Directions',href:(W.platform==='ios'?'https://maps.apple.com/?q=':'https://www.google.com/maps/search/?api=1&query=')+encodeURIComponent(short(best.n)+', '+v.addr)}]:[]}}
+function findPerson(q){const s=norm(q),c=[];
+ const names=window.WEB_CREW&&WEB_CREW.names?WEB_CREW.names():{};for(const u in names)c.push([u,names[u]]);
+ for(const id in (W.PEOPLE||{}))c.push([id,W.PEOPLE[id].n||'']);
+ for(const [u,n] of c){const f=String(n).split(' ')[0].toLowerCase();if(f.length>1&&s.includes(' '+f+' '))return {u,n}}return null}
+
+/* ---------- answering ---------- */
+const card=(e,txt)=>({e,why:txt});
+const whenTxt=e=>`${W.D(e.date).s} · ${W.tm(e)}`;
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+function geo(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('none'));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude}),rej,{timeout:12000,maximumAge:120000,enableHighAccuracy:false})})}
+const dist=(a,b)=>{const R=6371e3,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const mi=m=>(m/1609.34).toFixed(m<1609?1:m<16093?1:0)+' mi';
+const SUGG=['What’s good tonight?','Where’s the crew going?','Plan my Saturday','Free stuff this weekend','Something like what I’m going to','Late night techno'];
+const fphrase=f=>{const b=[];if(f.tags.length)b.push(f.tags.map(k=>TL[k]).join(' or '));if(f.cat&&!f.tags.includes(f.cat.toLowerCase()))b.push(f.cat.toLowerCase());if(f.free)b.push('free');else if(f.pmax!=null)b.push('under $'+f.pmax);if(f.hood)b.push('in '+f.hood);
+ if(f.day)b.push(f.day===today()?(f.tmin>=17*60?'tonight':'today'):'on '+dayName(f.day));if(f.tmin!=null&&f.tmin>=22*60)b.push('late');if(f.date)b.push('good for a date');if(f.food)b.push('with food');if(f.drinks)b.push('with drinks');if(f.crew)b.push('with your crew going');return b.join(', ')};
+async function ask(q){
+ const s=norm(q),raw=String(q||'').trim();
+ if(!raw)return {text:'Ask me anything about this weekend.',chips:SUGG};
+ if(/^ (hi|hey|hello|yo|sup|what'?s up) $/.test(s))return {text:'Hey. Tell me what you’re in the mood for and I’ll find it, or ask where the crew is headed.',chips:SUGG};
+ if(/ (what can you do|help|how do(es)? (this|it|you) work|who are you) /.test(s))return {text:'I know every event this weekend, your plans, and where your crew is going. Try “house music tonight under $20”, “something like Josh Teed”, “where’s everyone going”, “when does Casa Madness start” or “plan my Saturday”. Tell me what you like (“I love techno”, “no country”) and I’ll remember it. I learn from what you RSVP to, check in at, hide and ask about. It all stays on this phone.',chips:SUGG};
+ if(/ (forget|reset|clear|delete) (what you (know|learned)|my (taste|preferences|prefs|data)|everything)/.test(s))return {text:'Want me to forget your taste? Your RSVPs and plans stay.',acts:[{l:'Forget my taste',a:'br-reset'}]};
+ if(/ why (did you|do you)? ?(pick|recommend|suggest|show)/.test(s)){const L=Object.keys(B.w).map(f=>[f,val(f)]).filter(x=>x[1]>.5&&x[0][0]==='t').sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>label(x[0]));
+  return {text:L.length?`Mostly because you’re into ${W.list(L)}, plus where your crew is going. You can see and change all of it in You › Your taste.`:'I don’t know your taste yet, so I go by where your crew is going and the big nights out. RSVP, check in or tell me what you like and it gets sharper.',acts:[{l:'See your taste',a:'br-taste'}]}}
+ /* taste statements */
+ let m=s.match(/^ (?:i (?:really |kinda |actually )?(?:love|like|dig|prefer|am into|want more)|i'm (?:really )?into|im into|more) (.+) $/);
+ const n2=s.match(/^ (?:i (?:really )?(?:hate|dislike|don't like|do not like|can't stand|am not into)|i'm not into|im not into|not into|no more|less|nothing with|never) (.+) $/);
+ if(m||n2){const body=(m||n2)[1],pos=!!m,hit=TAGS.filter(t=>t[2].test(body));
+  if(hit.length&&!/ (tonight|today|tomorrow|friday|saturday|sunday|this weekend) /.test(s)){for(const t of hit)bump('t:'+t[0],pos?3:-3);B.n=(B.n||0)+3;save();
+   const L=W.list(hit.map(t=>t[1]));
+   return {text:pos?`Got it, you’re into ${L}. I’ll rank that higher.`:`Got it, less ${L}. I’ll keep it out of your picks.`,cards:pos?pool().filter(e=>!mine(e)&&hit.some(t=>feats(e).includes('t:'+t[0]))).map(e=>({e,sc:score(e)})).sort((a,b)=>b.sc.s-a.sc.s).slice(0,3).map(x=>card(x.e,why(x.e,x.sc))):[],chips:['What else do you know about me?','What’s good tonight?']}}}
+ if(/ (what do you know about me|my taste|what do i like) /.test(s)){const top=Object.keys(B.w).map(f=>[f,val(f)]).filter(x=>Math.abs(x[1])>.5).sort((a,b)=>b[1]-a[1]);
+  const like=top.filter(x=>x[1]>0&&x[0][0]!=='h'&&x[0][0]!=='p').slice(0,5).map(x=>label(x[0])),no=top.filter(x=>x[1]<0).slice(-3).map(x=>label(x[0]));
+  return {text:like.length||no.length?`${like.length?`You’re into ${W.list(like)}.`:''}${no.length?` Not so much ${W.list(no)}.`:''} ${B.mem.filter(x=>x.h==='went'||x.h==='loved').length?`You’ve been to ${plural(B.mem.filter(x=>x.h==='went'||x.h==='loved').length,'thing')} I remember.`:''}`.trim():'Not much yet. RSVP, check in, or tell me “I love house music”.',acts:[{l:'See and edit your taste',a:'br-taste'}]}}
+ /* crew */
+ if(/ (who'?s out|who is out|who'?s (here|there)|anyone out|who'?s on the way|where is everyone (right )?now|who'?s at) /.test(s)&&!/ going to /.test(s)){const H=window.WEB_CREW?WEB_CREW.out():[];
+  if(!H.length)return {text:W.crewLink&&W.crewLink()?'Nobody’s checked in or headed out yet.':'Open your crew link to see who’s out.',chips:['Where’s the crew going?']};
+  return {text:H.slice(0,6).map(h=>`${h.name} ${h.u&&h.name==='You'?'are':'is'} ${h.here?'at':'on the way to'} ${h.e.title} (${h.txt})`).join('. ')+'.',cards:[...new Map(H.map(h=>[h.e.id,card(h.e,h.here?'Here now':'On the way')])).values()].slice(0,4)}}
+ m=s.match(/ who'?s? (?:is )?(?:going|coming|down|in) (?:to |for )?(.+?) $/);
+ if(m&&!/ (out|tonight|this weekend) $/.test(' '+m[1]+' ')){const hit=findEv(m[1]);if(hit&&hit.e){const e=hit.e,c=W.crewOf(e.id)||{},g=Object.keys(c).filter(f=>c[f]==='going'),mb=Object.keys(c).filter(f=>c[f]==='maybe'),me=W.S.rsvp[e.id];
+  const nmz=L=>W.list(L.map(f=>f==='me'?'you':first(f)));
+  return {text:g.length||mb.length||me?`${g.length?nmz(g)+(g.length===1&&g[0]!=='me'?' is':' are')+' going':''}${g.length&&mb.length?'. ':''}${mb.length?nmz(mb)+' might':''}${me&&!c.me?`. You’re ${me==='going'?'going':me==='maybe'?'a maybe':'out'}`:''}.`:`Nobody in your crew has said yet. Be the first.`,cards:[card(e,whenTxt(e)+' · '+short(e.venue))]}}}
+ if(/ (where'?s|where is|where are|what'?s|what is|what are) (everyone|the crew|my crew|my friends|the squad|people) (going|doing|at|headed|up to)|where (are|is) (everyone|the crew|my friends) |crew going /.test(s)||/^ where('?s| is) everyone /.test(s)){
+  const L=W.EV.filter(e=>!past(e)&&social(e).g+social(e).m>0).map(e=>({e,so:social(e)})).sort((a,b)=>b.so.g-a.so.g||b.so.m-a.so.m);
+  if(!L.length)return {text:'Nobody in your crew has RSVP’d to anything yet. Want ideas to send them?',chips:['What’s good tonight?','Plan my Saturday']};
+  return {text:`Your crew is looking at ${plural(L.length,'thing')}. The most popular: ${L[0].e.title} (${L[0].so.g} going${L[0].so.m?`, ${L[0].so.m} maybe`:''}).`,cards:L.slice(0,5).map(x=>card(x.e,`${x.so.g?W.list(x.so.names.slice(0,3).map(first))+(x.so.g>3?' +'+(x.so.g-3):'')+' going':''}${x.so.g&&x.so.m?' · ':''}${x.so.m?x.so.m+' maybe':''}`))}}
+ const p=findPerson(q);
+ if(p&&/ (doing|going|up to|at|plans?|headed|out) /.test(s)){const L=W.EV.filter(e=>!past(e)&&((W.crewOf(e.id)||{})[p.u]==='going'||(W.crewOf(e.id)||{})[p.u]==='maybe'));
+  const out=(window.WEB_CREW?WEB_CREW.out():[]).find(h=>h.u===p.u);const fn=String(p.n).split(' ')[0];
+  return {text:(out?`${fn} is ${out.here?'at':'on the way to'} ${out.e.title} right now (${out.txt}). `:'')+(L.length?`${fn} is down for ${W.list(L.slice(0,3).map(e=>e.title))}.`:`${fn} hasn’t RSVP’d to anything yet.`),cards:L.slice(0,4).map(e=>card(e,(W.crewOf(e.id)||{})[p.u]==='going'?fn+' is going':fn+' might go'))}}
+ /* my plans */
+ if(/ (my plans?|what am i doing|what i'?m going to|what im going to|what('?s| is) (my|the) plan|what do i have|what am i going to|my schedule|my weekend) /.test(s)&&!/ (like|similar) /.test(s)){const f=parse(q);
+  const L=W.myPlans().filter(e=>!past(e)&&(!f.day||e.date===f.day)).sort((a,b)=>W.evStart(a)-W.evStart(b));
+  if(!L.length)return {text:f.day?`Nothing on ${dayName(f.day)} yet.`:'No plans yet. Want ideas?',chips:['What’s good tonight?','Plan my Saturday']};
+  return {text:`You’ve got ${plural(L.length,'plan')}${f.day?' on '+dayName(f.day):''}. Next up: ${L[0].title}, ${whenTxt(L[0])} at ${short(L[0].venue)}${(W.S.meet||{})[L[0].id]&&W.S.meet[L[0].id].spot?`, meeting at ${W.S.meet[L[0].id].spot}${W.S.meet[L[0].id].time?' at '+W.fmtTime(W.S.meet[L[0].id].time):''}`:''}.`,cards:L.slice(0,6).map(e=>card(e,W.S.rsvp[e.id]==='maybe'?'Maybe':'Going'))}}
+ /* a venue */
+ {const vq=findVenue(s);if(vq&&/ (where|address|what'?s at|what'?s going on at|what'?s happening at|anything at|events? at|at) /.test(s))return vq}
+ /* facts about one event */
+ m=s.match(/ (?:when|what time) (?:does|is|do) (.+?) (?:start|open|begin|go|happen|kick off)? $/);
+ if(m){const h=findEv(m[1]);if(h&&h.e){const e=h.e;return {text:`${e.title} starts ${W.tm(e)==='Hours on listing'?'(time on the listing)':'at '+W.tm(e)} on ${W.D(e.date).l} at ${short(e.venue)}.${e.runs?' Runs '+e.runs+'.':''}`,cards:[card(e,W.priceTxt(e))]}}}
+ m=s.match(/ (?:where|what'?s the address|address) (?:is|for|of)? ?(.+?) $/);
+ if(m&&!/ (everyone|crew|friends|people|the move|it at) /.test(' '+m[1]+' ')){const h=findEv(m[1]);if(h&&h.e){const e=h.e,v=VEN(e);return {text:`${e.title} is at ${e.venue}${v&&v.addr?', '+v.addr:''}${e.neighborhood?' in '+e.neighborhood:''}.`,cards:[card(e,whenTxt(e))],acts:v&&v.addr?[{l:'Directions',href:(W.platform==='ios'?'https://maps.apple.com/?q=':'https://www.google.com/maps/search/?api=1&query=')+encodeURIComponent(e.venue+', '+v.addr)}]:[]}}}
+ m=s.match(/ (?:how much|price|cost|cover|tickets?) (?:is|are|for|to|of)? ?(.+?) $/);
+ if(m){const h=findEv(m[1]);if(h&&h.e){const e=h.e;return {text:`${e.title}: ${W.priceTxt(e)}.`,cards:[card(e,whenTxt(e))]}}}
+ /* plan a night */
+ if(/ (plan|build|make|map out|put together) (my|a|our|the) (night|day|evening|weekend|tonight|friday|saturday|sunday|fri|sat|sun)|what should (i|we) do | (plan|make) (tonight|friday|saturday|sunday) /.test(s))return plan(parse(q));
+ /* more like X */
+ m=s.match(/ (?:like|similar to|vibe of|same vibe as|stuff like|things like) (.+?) $/);
+ if(m&&!/ (to |i |we )?(go|do|eat|drink|dance) /.test(' '+m[1]+' ')){
+  if(/^(what i'?m going to|what im going to|my plans?|what i like|this)$/.test(m[1].trim())){const base=W.myPlans().filter(e=>!past(e));if(!base.length)return {text:'You don’t have anything coming up to compare with. Tell me a past event or a vibe, like “something like Josh Teed”.',chips:SUGG};{const seen=new Set(base.map(e=>e.id)),out=[];for(const b of base)for(const x of similar(b,3))if(!seen.has(x.e.id)&&!mine(x.e)){seen.add(x.e.id);out.push({...x,b})}
+    out.sort((a,b)=>b.s-a.s);return out.length?{text:'More like your plans:',cards:out.slice(0,5).map(x=>card(x.e,simReason(x.b,x.e)+' as '+x.b.title))}:{text:'Nothing else this weekend is close to your plans.'}}}
+  const h=findEv(m[1]);
+  if(h){const L=h.e?similar(h.e,5):similar({id:'_'},5,h.m.f);signal('more',h.e?h.e.id:'');
+   const nm=h.e?h.e.title:h.m.t;
+   return L.length?{text:`Closest to ${nm}${h.m?' (from '+(h.m.h==='went'||h.m.h==='loved'?'when you went':'your history')+')':''}:`,cards:L.map(x=>card(x.e,h.e?simReason(h.e,x.e):'Similar vibe'))}:{text:`Nothing this weekend is much like ${nm}.`,chips:['What’s good tonight?']}}}
+ /* search */
+ const f=parse(q);
+ const genre=f.tags.length||f.cat;
+ if(genre)for(const k of f.tags)bump('t:'+k,.4),save();
+ let here=null;if(f.near){try{here=await geo()}catch(e){return {text:'I need your location for “near me”. Allow it for Weekender, or name a neighborhood like Westport or the Crossroads.'}}}
+ const STEPS=[{},{x:1},{x:1,nt:1},{x:1,nt:1,np:1},{x:1,nt:1,np:1,nd:1},{nt:1,np:1,ntag:1}];
+ const hasW=f.words.length>0,other=genre||f.day||f.free||f.pmax!=null||f.hood||f.date||f.food||f.drinks||f.crew||f.tmin!=null||f.tmax!=null||f.near;
+ let L=[],o={},wmiss=false;
+ for(const st of STEPS){o=st;L=pool().filter(e=>fits(e,f,st));if(hasW){const t=L.filter(e=>textHit(e,f.words)>0);if(t.length)L=t;else if(!other){wmiss=true}}if(L.length)break}
+ if(wmiss){const P=picks(3);return {text:`I couldn’t find anything for “${raw}”. Try a type of night, a day, a venue or a friend’s name. Here’s what I’d pick for you:`,cards:P.map(x=>card(x.e,`${whenTxt(x.e)} · ${why(x.e,x.sc)}`)),chips:SUGG}}
+ const priceSort=o.np&&(f.free||f.pmax!=null);
+ const scored=L.map(e=>{const sc=score(e);let s=sc.s+textHit(e,f.words)*3+(f.tags.some(k=>feats(e).includes('t:'+k))?1.5:0);if(priceSort)s=-(e.free?0:e.price_min==null?999:e.price_min);if(o.nt&&(f.tmin!=null||f.tmax!=null)){const m0=mins(e),mm=m0>=0&&m0<300?m0+1440:m0,tg=f.tmin!=null?f.tmin:f.tmax;if(m0>=0)s-=Math.abs(mm-tg)/60}if(here){const c=window.WEB_VENUES&&WEB_VENUES.coords(e);s=c?-dist(here,c)/1000:-99}return {e,sc,s}}).sort((a,b)=>b.s-a.s);
+ if(!scored.length)return {text:`I couldn’t find anything${fphrase(f)?' '+fphrase(f):' for “'+raw+'”'} this weekend.`,chips:['What’s good tonight?','Where’s the crew going?']};
+ const what=fphrase(f),tl=f.tags.map(k=>TL[k]).join(' or ')||(f.cat||'').toLowerCase();
+ let lead;
+ if(o.ntag)lead=`No ${tl||'matches'} ${f.day?'on '+dayName(f.day):'this weekend'}. Best ${f.day?'that day':'this weekend'} instead:`;
+ else if(o.nd&&f.day)lead=`No ${tl||'matches'} on ${dayName(f.day)}. Other days:`;
+ else if(o.np&&(f.free||f.pmax!=null))lead=`Nothing ${f.free?'free':'under $'+f.pmax} left${f.day?' on '+dayName(f.day):''}. Cheapest options:`;
+ else if(o.nt&&(f.tmin!=null||f.tmax!=null))lead=`Nothing at that time. Closest${tl?' '+tl:''}:`;
+ else if(o.x&&f.tags.length)lead=`Nothing that says ${tl}${f.day?' on '+dayName(f.day):''}, but these are close:`;
+ else lead=what?`${scored.length>5?'Best':plural(scored.length,'pick')} ${what}:`:'Here’s what I’d pick for you:';
+ const pc=e=>e.free?'Free':e.price_min!=null?W.priceTxt(e):'';
+ return {text:lead,cards:scored.slice(0,5).map(x=>{let r=priceSort?pc(x.e)||why(x.e,x.sc):why(x.e,x.sc);if(here){const c=WEB_VENUES.coords(x.e);if(c)r=mi(dist(here,c))+' away · '+r}return card(x.e,`${whenTxt(x.e)} · ${r}`)}),chips:['Where’s the crew going?','Plan my Saturday','Something later']};
+}
+function plan(f){const d=f.day||(inWk(today())?today():(DAYS.find(x=>new Date(x.k+'T12:00').getDay()===6)||DAYS[0]||{}).k);
+ const day=pool().filter(e=>e.date===d&&!f.not.some(k=>feats(e).includes('t:'+k)));
+ const mineD=W.myPlans().filter(e=>e.date===d&&!past(e));
+ const rank=L=>L.map(e=>({e,s:score(e).s+(f.tags.some(k=>feats(e).includes('t:'+k))?2:0)})).sort((a,b)=>b.s-a.s).map(x=>x.e);
+ const main=mineD.sort((a,b)=>W.evStart(a)-W.evStart(b))[0]||rank(day.filter(e=>{const m=mins(e);return m>=18*60&&m<=23*60}))[0]||rank(day)[0];
+ if(!main)return {text:`I don’t have anything left on ${dayName(d)}.`,chips:['What’s good tonight?']};
+ const ms=W.evStart(main).getTime(),late=rank(day.filter(e=>e.id!==main.id&&W.evStart(e).getTime()>=ms+90*60e3&&(e.cat==='Nightlife'||e.cat==='Day Party')))[0];
+ const c=window.WEB_VENUES&&WEB_VENUES.coords(main);let pre=null;
+ if(c&&window.WDATA&&WDATA.VENUES){const L=[];for(const [n,v] of Object.entries(WDATA.VENUES)){if(!v||typeof v.lat!=='number'||n===main.venue||NOTDATE.has(v.type))continue;if(v.food!=='yes'&&v.cocktails!=='yes')continue;L.push({n,v,d:dist(c,{lat:v.lat,lon:v.lon})})}L.sort((a,b)=>a.d-b.d);pre=L[0]&&L[0].d<5000?L[0]:null}
+ const t=x=>new Date(x).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ const steps=[];if(pre)steps.push(`${t(ms-90*60e3)}: ${pre.v.food==='yes'?'food':'drinks'} at ${pre.n} (${pre.d<150?'right there':mi(pre.d)+' from '+short(main.venue)})`);
+ steps.push(`${W.tm(main)}: ${main.title} at ${short(main.venue)}`);if(late)steps.push(`${W.tm(late)}: ${late.title} at ${short(late.venue)}`);
+ const txt=`Here’s ${dayName(d)}: `+steps.join(', then ')+'.';
+ return {text:txt,cards:[card(main,mineD.includes(main)?'Already in your plans':why(main)),...(late?[card(late,'After: '+why(late))]:[])],acts:W.chat&&typeof W.chat.send==='function'?[{l:'Send to crew chat',a:'br-send',v:txt}]:[],chips:['Something later','Make it cheaper','Where’s the crew going?']};
+}
+
+/* ---------- the Ask sheet ---------- */
+const myFirst=()=>{try{return String((window.WEB_FS&&WEB_FS.myName&&WEB_FS.myName())||'').split(' ')[0]}catch(e){return ''}};
+const LOG=[];let BUSY=false,VOICE=false,LISTEN=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function turnHtml(t,i){if(t.me)return `<li class="ask-me"><p>${esc(t.text)}</p></li>`;
+ const cards=(t.cards||[]).map(c=>`<li><a class="askcard" href="#event-${esc(c.e.id)}" data-k="ac-${i}-${esc(c.e.id)}">${W.art(c.e,'xs')}<span><b>${esc(c.e.title)}</b><span class="meta">${esc(c.why||whenTxt(c.e))}</span></span></a></li>`).join('');
+ const acts=(t.acts||[]).map((a,j)=>a.href?`<a class="btn sec sm" href="${esc(a.href)}" target="_blank" rel="noopener" data-k="aa-${i}-${j}">${esc(a.l)}</a>`:`<button class="btn sec sm" data-a="${esc(a.a)}" data-v="${esc(a.v||'')}" data-k="aa-${i}-${j}">${esc(a.l)}</button>`).join('');
+ return `<li class="ask-bot">${SPARK}<div><p>${esc(t.text)}</p>${cards?`<ul class="askcards">${cards}</ul>`:''}${acts?`<div class="askacts">${acts}</div>`:''}</div></li>`}
+function chipsHtml(){const last=[...LOG].reverse().find(t=>!t.me);const c=(last&&last.chips)||SUGG;return `<div class="chips wrap askchips" role="group" aria-label="Suggestions">${c.slice(0,4).map((x,i)=>`<button class="chip" data-a="br-q" data-v="${esc(x)}" data-k="aq-${i}">${esc(x)}</button>`).join('')}</div>`}
+function openAsk(seed){
+ W.openSheet('ask',()=>({title:'Ask Weekender',
+  body:`<ol class="asklog" aria-live="polite" aria-label="Conversation">${LOG.length?LOG.map(turnHtml).join(''):`<li class="ask-bot">${SPARK}<div><p>Hey${myFirst()?' '+esc(myFirst()):''}. What are you in the mood for? I know every event this weekend and where your crew is going.</p></div></li>`}${BUSY?'<li class="ask-bot">'+SPARK+'<div><p class="meta">Thinking…</p></div></li>':''}</ol>${chipsHtml()}<p class="fine">Runs on your phone and learns from what you RSVP to, check in at, hide and ask. Your taste stays on this phone.</p>`,
+  foot:`<form id="askf" class="askf" autocomplete="off" novalidate><input name="q" type="text" data-keep data-k="askq" placeholder="${LISTEN?'Listening…':'Ask about tonight, the crew, anything'}" aria-label="Ask Weekender" enterkeyhint="send" maxlength="200">${SR?`<button type="button" class="icon-btn${LISTEN?' on':''}" data-a="br-mic" data-k="askmic" aria-label="${LISTEN?'Stop listening':'Ask by voice'}" aria-pressed="${!!LISTEN}">${MIC}</button>`:''}<button class="btn pri" type="submit" data-k="asksend">Ask</button></form>`}),
+  {after:sh=>{const l=sh.el.querySelector('.asklog');if(l)l.lastElementChild&&l.lastElementChild.scrollIntoView({block:'end'})}});
+ if(seed)setTimeout(()=>run(seed),0);
+}
+async function run(q){q=String(q||'').trim();if(!q||BUSY)return;LOG.push({me:1,text:q});BUSY=true;W.repaintTop();
+ let a;try{a=await ask(q)}catch(e){console.error('[brain]',e);a={text:'Something went wrong on my end. Try asking another way.'}}
+ BUSY=false;LOG.push(a);if(LOG.length>30)LOG.splice(0,LOG.length-30);
+ const t=W.topSheet();if(t&&t.key==='ask')W.repaintTop();
+ if(VOICE&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(a.text+(a.cards&&a.cards.length?' '+a.cards.slice(0,3).map(c=>c.e.title).join('. '):''));u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+ VOICE=false;
+ setTimeout(()=>{const i=document.querySelector('#askf input');if(i&&!LISTEN)i.focus({preventScroll:true})},50)}
+W.onSubmit('askf',fm=>{const i=fm.elements.q;const v=i.value;i.value='';run(v)});
+W.on('br-q',el=>run(el.dataset.v));
+W.on('ask',()=>openAsk());
+W.on('br-mic',()=>{if(!SR)return;if(LISTEN){try{LISTEN.stop()}catch(e){}LISTEN=null;W.repaintTop();return}
+ const r=new SR();r.lang='en-US';r.interimResults=true;r.maxAlternatives=1;let fin='';
+ r.onresult=ev=>{let txt='';for(let i=0;i<ev.results.length;i++){txt+=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin=txt}const inp=document.querySelector('#askf input');if(inp)inp.value=txt};
+ r.onerror=ev=>{LISTEN=null;W.repaintTop();W.snack(ev&&ev.error==='not-allowed'?'Microphone is blocked for Weekender. Allow it in your browser settings, or type instead.':'Didn’t catch that. Try again or type it.')};
+ r.onend=()=>{const was=LISTEN;LISTEN=null;W.repaintTop();const inp=document.querySelector('#askf input');const q=fin||(inp&&inp.value)||'';if(was&&q.trim()){if(inp)inp.value='';VOICE=true;run(q)}};
+ try{r.start();LISTEN=r;W.repaintTop()}catch(e){LISTEN=null;W.snack('Voice isn’t available right now. Type instead.')}});
+W.on('br-send',el=>{const txt=el.dataset.v;if(!txt||!W.chat)return;const ok=W.chat.send('crew',txt);W.snack(ok?'Sent to your crew chat':'Couldn’t send. Open the crew chat and try there.')});
+/* A different account signed in on this phone: forget the last person's taste. */
+W.listen('account',()=>{B={v:1,w:{},mem:[],nope:{},seen:{},onb:0,n:0};save()});
+W.on('br-reset',()=>{const old=JSON.stringify(B);B={v:1,w:{},mem:[],nope:{},seen:{},onb:0,n:0};save();W.update();if(W.topSheet())W.repaintTop();
+ W.snack('Forgot your taste',{l:'Undo',fn:()=>{B=JSON.parse(old);save();W.update();if(W.topSheet())W.repaintTop()}})});
+
+/* ---------- For you, on Discover ---------- */
+const ONB=[['house','House'],['techno','Techno'],['edm','Electronic'],['hiphop','Hip-hop'],['rnb','R&B'],['latin','Latin'],['pop','Pop and throwbacks'],['dance','Clubs'],['dayparty','Day parties'],['live','Live music'],['rock','Rock and indie'],['country','Country'],['comedy','Comedy'],['drag','Drag'],['karaoke','Karaoke'],['chill','Chill bars'],['rooftop','Rooftops'],['brunch','Brunch']];
+const SEL=new Set();
+W.hook('discoverSections',()=>{
+ if(W.S.city&&W.CITIES&&W.S.city!==W.CITIES[0])return '';
+ const bar=`<button class="askbar" data-a="ask" data-k="askbar" aria-haspopup="dialog">${SPARK}<span><b>Ask Weekender</b><span class="meta">“techno tonight under $20” · “where’s the crew going?”</span></span></button>`;
+ if(!B.onb&&(B.n||0)<6)return bar+`<section class="card fy" aria-labelledby="fy-h"><h2 class="lbl" id="fy-h">What are you into?</h2><p class="meta">Pick a few and your picks get sharper. You can change this anytime.</p><div class="chips wrap" role="group" aria-label="Things you like">${ONB.map(([k,l])=>`<button class="chip" data-a="br-onb" data-v="${k}" data-k="onb-${k}" aria-pressed="${SEL.has(k)}">${esc(l)}</button>`).join('')}</div><div class="pair"><button class="btn pri" data-a="br-onb-save" data-k="onb-save"${SEL.size?'':' disabled'}>Save${SEL.size?` (${SEL.size})`:''}</button><button class="btn sec" data-a="br-onb-skip" data-k="onb-skip">Not now</button></div></section>`;
+ const P=picks(3,W.S.day);if(!P.length)return bar;
+ return bar+`<section class="fy" aria-labelledby="fy-h2"><div class="crew-h"><h2 class="lbl" id="fy-h2">${SPARK}For you</h2><button class="linkbtn" data-a="br-taste" data-k="fy-taste">Your taste</button></div><ul class="fylist">${P.map(x=>`<li><a class="askcard" href="#event-${esc(x.e.id)}" data-k="fy-${esc(x.e.id)}">${W.art(x.e,'xs')}<span><b>${esc(x.e.title)}</b><span class="meta">${esc(whenTxt(x.e))} · ${esc(short(x.e.venue))}</span><span class="fywhy">${esc(why(x.e,x.sc))}</span></span></a><button class="icon-btn" data-a="br-nope" data-id="${esc(x.e.id)}" data-k="fyn-${esc(x.e.id)}" aria-label="Not for me: ${esc(x.e.title)}">${I.close}</button></li>`).join('')}</ul></section>`});
+W.on('br-onb',el=>{const k=el.dataset.v;SEL.has(k)?SEL.delete(k):SEL.add(k);W.update()});
+W.on('br-onb-save',()=>{for(const k of SEL)bump('t:'+k,3);B.onb=1;B.n=(B.n||0)+SEL.size*3;save();SEL.clear();W.update();W.snack('Saved. Your picks are up top.')});
+W.on('br-onb-skip',()=>{B.onb=1;save();W.update()});
+W.on('br-nope',el=>{const id=el.dataset.id,e=E(id);signal('nope',id);W.update();W.snack('Got it. Fewer like that.',{l:'Undo',fn:()=>{signal('unnope',id);W.update()}})});
+
+/* ---------- More like this, on the event ---------- */
+/* Opening an event from the assistant closes it (events open on their own); bring the conversation back after. */
+let RET=0;document.addEventListener('click',ev=>{if(ev.target&&ev.target.closest&&ev.target.closest('.asklog .askcard'))RET=1},true);
+W.hook('eventSections',e=>{if(!e)return '';setTimeout(()=>signal('view',e.id),0);
+ if(RET){RET=0;setTimeout(()=>{const t=W.topSheet();if(!t||t.key!=='ev:'+e.id)return;const tab=W.tab,prev=t.onClose;t.onClose=()=>{try{prev&&prev()}catch(x){}setTimeout(()=>{if(!W.topSheet()&&W.tab===tab)openAsk()},0)}},0)}if(past(e))return '';
+ const L=similar(e,3);if(!L.length)return '';
+ return `<section class="card" aria-labelledby="ml-h-${esc(e.id)}"><h3 class="lbl" id="ml-h-${esc(e.id)}">More like this</h3><ul class="fylist">${L.map(x=>`<li><a class="askcard" href="#event-${esc(x.e.id)}" data-k="ml-${esc(e.id)}-${esc(x.e.id)}">${W.art(x.e,'xs')}<span><b>${esc(x.e.title)}</b><span class="meta">${esc(whenTxt(x.e))} · ${esc(short(x.e.venue))}</span><span class="fywhy">${esc(simReason(e,x.e))}</span></span></a></li>`).join('')}</ul></section>`});
+
+/* ---------- You › Your taste ---------- */
+function tasteBody(){const L=Object.keys(B.w).map(f=>[f,val(f)]).filter(x=>Math.abs(x[1])>=.5&&(x[0][0]==='t'||x[0][0]==='v'||x[0][0]==='n'||x[0][0]==='c'));
+ const like=L.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,12),no=L.filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]).slice(0,8);
+ const chip=(x,neg)=>`<li><span>${esc(label(x[0]))}</span><button class="icon-btn" data-a="br-drop" data-v="${esc(x[0])}" data-k="bd-${esc(x[0])}" aria-label="Remove ${esc(label(x[0]))}${neg?' from not into':''}">${I.close}</button></li>`;
+ const went=B.mem.filter(m=>m.h==='went'||m.h==='loved').slice(0,8);
+ return `<p class="meta">Weekender ranks events for you from what you RSVP to, check in at, rate, hide and ask about. It stays on this phone and fades over about six weeks.</p>
+ <h3 class="lbl">You’re into</h3>${like.length?`<ul class="tastel">${like.map(x=>chip(x)).join('')}</ul>`:'<p class="meta">Nothing yet.</p>'}
+ <h3 class="lbl">Not into</h3>${no.length?`<ul class="tastel">${no.map(x=>chip(x,1)).join('')}</ul>`:'<p class="meta">Nothing yet. Tap Not for me on a pick, or tell the assistant “no country”.</p>'}
+ ${went.length?`<h3 class="lbl">Places you’ve been</h3><ul class="plain">${went.map(m=>`<li>${esc(m.t)}<span class="meta"> · ${esc(m.v)}</span></li>`).join('')}</ul>`:''}
+ <h3 class="lbl">Add what you like</h3><div class="chips wrap" role="group" aria-label="Add to what you like">${ONB.filter(([k])=>val('t:'+k)<1).map(([k,l])=>`<button class="chip" data-a="br-add" data-v="${k}" data-k="ba-${k}">${I.plus}${esc(l)}</button>`).join('')}</div>
+ <button class="btn sec full" data-a="br-reset" data-k="br-reset">Forget my taste</button>`}
+W.youRow&&W.youRow({key:'taste',label:'Your taste',title:'Your taste',icon:SPARK,sub:()=>{const L=Object.keys(B.w).map(f=>[f,val(f)]).filter(x=>x[1]>.8&&x[0][0]==='t').sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>label(x[0]));return L.length?W.list(L):'Tell Weekender what you like'},render:tasteBody});
+W.on('br-taste',()=>W.openSheet('you:taste',()=>({title:'Your taste',body:tasteBody()})));
+W.on('br-drop',el=>{delete B.w[el.dataset.v];save();W.repaintTop();W.update()});
+W.on('br-add',el=>{bump('t:'+el.dataset.v,3);save();W.repaintTop();W.update()});
+
+/* learn from events the user already had before this existed */
+setTimeout(()=>{if(B.seeded)return;for(const e of W.EV){const r=W.S.rsvp[e.id];if(r==='going')signal('going',e.id);else if(r==='maybe')signal('maybe',e.id)}
+ const h=W.S.hist||{};for(const id in (h.rate||{}))signal(h.rate[id],id);for(const id in (h.went||{}))signal('went',id);B.seeded=1;save()},500);
+
+window.WEB_BRAIN={signal,score:e=>score(e).s,similar:(e,n)=>similar(e,n||3).map(x=>x.e),ask,open:openAsk,parse,feats};
+
+const css=document.createElement('style');css.textContent=`.askbar{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;font:inherit}.askbar>span{display:grid;gap:2px;min-width:0}.askbar .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.askbar .ico{flex:none;width:24px;height:24px;color:var(--brand)}
+.fy{margin:14px 0 0}.fy .lbl .ico{width:16px;height:16px;vertical-align:-3px;margin-right:4px;color:var(--brand)}.fy .pair{margin-top:12px}
+.fylist,.askcards{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}.fylist>li{display:flex;align-items:center;gap:4px}.fylist .icon-btn{flex:none}
+.askcard{flex:1;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 4px;color:inherit;text-decoration:none;border-radius:12px;min-width:0}.askcard:hover b{text-decoration:underline}.askcard>span{display:grid;gap:1px;min-width:0}.askcard b{font-size:15px;line-height:1.25}.askcard .meta{font-size:13px}
+.fywhy{font-size:13px;color:var(--brand-ink,var(--brand))}
+.asklog{list-style:none;margin:0;padding:0;display:grid;gap:12px}.ask-me{justify-self:end;max-width:85%}.ask-me p{margin:0;padding:9px 13px;border-radius:18px 18px 4px 18px;background:var(--brand);color:#fff}
+.ask-bot{display:flex;gap:8px;align-items:flex-start;max-width:100%}.ask-bot>.ico{flex:none;width:20px;height:20px;margin-top:9px;color:var(--brand)}.ask-bot>div{min-width:0;flex:1}.ask-bot p{margin:0;padding:9px 13px;border-radius:18px 18px 18px 4px;background:var(--surface2)}
+.askacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.askchips{margin-top:14px}
+.askf{display:flex;gap:8px;align-items:center;width:100%}.askf input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}.askf .icon-btn.on{background:var(--brand);color:#fff}
+.tastel{list-style:none;margin:6px 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}.tastel li{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 12px;border-radius:999px;background:var(--surface2)}.tastel .icon-btn{width:36px;height:36px}
+.plain{list-style:none;margin:6px 0 12px;padding:0;display:grid;gap:6px}`;
+document.head.appendChild(css);
 })();
 
 </script>
@@ -3940,6 +4658,7 @@ const KINDS=['rsvps','meet','msgs'],OKST={going:1,maybe:1,no:1};
 const MAXMSG=100,MAXTXT=2000,MAXSEEN=3000,TIMEOUT=10000,MAXPLUS=4;
 const HANDLE='Live on Weekender';
 const ID_RE=/^[\w.:~@+-]{1,64}$/,TIME_RE=/^\d{2}:\d{2}$/;
+const MDT=new Set(['photo','video','gif']);
 
 /* ---------- device state (persisted with W.S) ---------- */
 function st(){
@@ -3996,7 +4715,8 @@ const NORM={
  msgs(d){const list=[],ids=new Set(),A=d&&Array.isArray(d.list)?d.list.slice(-MAXMSG*2):[];
   for(const x of A){if(!x||typeof x!=='object')continue;const id=typeof x.id==='string'&&ID_RE.test(x.id)?x.id:null;
    const text=typeof x.text==='string'?x.text.slice(0,MAXTXT):'';if(!id||ids.has(id)||!okM(x.eid)||!text.trim())continue;
-   ids.add(id);list.push({id,eid:x.eid,text,ts:num(x.ts)})}
+   const md=typeof x.md==='string'&&/^[\w-]{6,40}$/.test(x.md)&&MDT.has(x.mt)?{md:x.md,mt:x.mt}:{};
+   ids.add(id);list.push({id,eid:x.eid,text,ts:num(x.ts),...md})}
   return {list:list.slice(-MAXMSG)}}
 };
 const EMPTY={rsvps:b=>!Object.keys(b.r).length,meet:b=>!Object.keys(b.m).length,msgs:b=>!b.list.length};
@@ -4065,7 +4785,7 @@ function onSnap(kind,snap){
  render();
 }
 function process(kind,auth,silent){
- const loc=st(),hadBase=!!(loc.base.rsvps||loc.base.meet||loc.base.msgs),ev=[];
+ const loc=st(),hadBase=!!(loc.base.rsvps&&loc.base.meet&&(loc.base.msgs||!W.chat)),ev=[];   // joins count as news only once every first snapshot is in
  if(kind==='rsvps')onRsvps(auth,ev);else if(kind==='meet')onMeet(auth,ev);else onMsgs(auth,ev);
  people(hadBase,ev,silent);
  if(!silent)announce(ev);
@@ -4124,7 +4844,7 @@ function onMsgs(auth,ev){
   fresh.sort((a,b)=>a[1].ts-b[1].ts);
   for(const [u,m,k] of fresh){
    const me=isMine(u);   // mine, sent from another device (or before a reset): show as mine, deduped by its own id
-   try{chat.post(m.eid,{who:me?'me':u,text:m.text,ts:m.ts,live:true,id:me?m.id:k})}catch(e){console.error('[live] chat.post',e)}
+   try{chat.post(m.eid,{who:me?'me':u,text:m.text,ts:m.ts,live:true,id:me?m.id:k,md:m.md,mt:m.mt})}catch(e){console.error('[live] chat.post',e)}
    if(tell&&!me)ev.push({t:'msg',uid:u,eid:m.eid,text:m.text})}
  }
  if(add.length){loc.mseen.push(...add);if(loc.mseen.length>MAXSEEN)loc.mseen.splice(0,loc.mseen.length-MAXSEEN)}
@@ -4134,6 +4854,8 @@ function onMsgs(auth,ev){
  if(loc.pend.length)queue('msgs',0);
 }
 
+/* Everyone in the crew, minus me: anyone who RSVP'd, chatted or set a meet-up, plus anyone who joined and set a name. */
+const crew=()=>{const all=new Set(L.people);try{if(window.WEB_FS&&WEB_FS.people)for(const u of WEB_FS.people())if(u&&!isMine(u))all.add(u)}catch(e){}return all};
 /* People: everyone with a doc, minus me. */
 function people(hadBase,ev,silent){
  const loc=st(),all=new Set();
@@ -4196,7 +4918,7 @@ function onLocalMsg(x){
   if(!x||!okM(x.eid)||L.status==='off'||L.status==='signedout')return;
   const text=typeof x.text==='string'?x.text.slice(0,MAXTXT):'';if(!text.trim())return;
   const id=typeof x.id==='string'&&ID_RE.test(x.id)?x.id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-  const loc=st();loc.pend.push({id,eid:x.eid,text,ts:num(x.ts)||Date.now()});
+  const loc=st();loc.pend.push({id,eid:x.eid,text,ts:num(x.ts)||Date.now(),...(typeof x.md==='string'&&MDT.has(x.mt)?{md:x.md,mt:x.mt}:{})});
   if(loc.pend.length>MAXMSG)loc.pend.splice(0,loc.pend.length-MAXMSG);
   if(L.uid){loc.mseen.push(mkey(L.uid,id));queue('msgs',150)}
   roNote();
@@ -4237,7 +4959,7 @@ async function init(c){
  try{const cw=typeof user.can==='function'?await user.can('data.write'):null;L.canWrite=cw===true?true:cw===false?false:null}catch(e){L.canWrite=null}
  if(g!==L.gen)return status();
  const loc=st();
- if(loc.uid&&loc.uid!==uid)resetSync(loc);              // a different account used this browser before
+ if(loc.uid&&loc.uid!==uid){blankAll();W.S.hist=null;resetSync(loc);W.emit('account',{uid})}   // a different account used this browser before: start clean, never publish their plans as yours
  loc.uid=uid;
  if(!L.owner&&!W.S.liveInit){blankAll();resetSync(loc);loc.uid=uid}   // guest's first live session: no sample friends
  W.S.liveInit=true;W.save();
@@ -4279,7 +5001,7 @@ function summary(u){
 }
 function youCard(bare){
  if(W.tab==='you')L.unseen=0;
- const s=status(),ppl=[...L.people],n=ppl.length,ro=!!L.uid&&(L.readonly||L.canWrite===false);
+ const s=status(),ppl=[...crew()],n=ppl.length,ro=!!L.uid&&(L.readonly||L.canWrite===false);
  if(L.uid&&n)resolveNames([...ppl,L.uid]);
  const [h,sub]=s==='live'?['Live',n?`You and ${n} ${n===1?'other person are':'others are'} planning here.`:'Nobody else has joined yet.']:LBL[s];
  const count=s==='live'?`${n+1} live`:s==='off'?'Off':'';
@@ -4302,10 +5024,10 @@ function youCard(bare){
  if(bare)return `<div class="lv" data-s="${s}">${body}</div>`;
  return `<h2 class="dayh" id="lv-h">Live crew${count?` <span>${esc(count)}</span>`:''}</h2><section class="card lv" data-s="${s}" aria-labelledby="lv-h">${body}</section>`;
 }
-function liveSub(){const s=status(),n=L.people.size;return s==='live'?(n?`Live with ${n} ${n===1?'other person':'others'}`:'Live · nobody else yet'):s==='off'?'Off':((LBL[s]||[''])[0]||'')}
+function liveSub(){const s=status(),n=crew().size;return s==='live'?(n?`Live with ${n} ${n===1?'other person':'others'}`:'Live · nobody else yet'):s==='off'?'Off':((LBL[s]||[''])[0]||'')}
 if(W.youRow)W.youRow({key:'live',label:'Live crew',icon:I.users,sub:liveSub,badge:()=>L.unseen,render:()=>youCard(true)});else W.hook('youSections',youCard);
 /* Discover header slot (core runs discoverHeader inside .hr). */
-W.hook('discoverHeader',()=>{if(status()!=='live')return '';const n=L.people.size;
+W.hook('discoverHeader',()=>{if(status()!=='live')return '';const n=crew().size;
  return `<a class="lv-ind" href="#you" data-k="lv-ind" aria-label="Live with ${n} ${n===1?'other person':'others'}. Open live crew"><span class="lv-dot" aria-hidden="true"></span><span aria-hidden="true">Live</span>${n?`<span class="lv-n" aria-hidden="true">${n}</span>`:''}</a>`});
 /* Needs a `friendsNote` slot in core's Friends page (see report); harmless until then. */
 W.hook('friendsNote',()=>{if(!L.uid||!L.owner)return '';
@@ -4315,7 +5037,7 @@ W.on('lv-hide',()=>{const loc=st();loc.hide=!loc.hide;W.update();W.snack(loc.hid
 
 W.live={init,stop,status,
  get uid(){return L.uid},isOwner:()=>L.owner,canWrite:()=>!!L.uid&&!(L.readonly||L.canWrite===false),
- people:()=>[...L.people],name:nameOf,flush:()=>Promise.all(KINDS.map(flush)),
+ people:()=>[...crew()],name:nameOf,summary,flush:()=>Promise.all(KINDS.map(flush)),
  debug:()=>({status:status(),auth:{...L.auth},ready:{...L.ready},people:[...L.people],names:{...L.names},idx:L.idx,owner:L.owner,canWrite:L.canWrite,readonly:L.readonly,unseen:L.unseen})};
 
 if(window.claude&&typeof window.claude.use==='function')init(window.claude);
