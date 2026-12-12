@@ -3701,7 +3701,7 @@ const mine=into=>(into[ME]||[]).slice();
 /* ---------- ragers only ---------- */
 const dateOn=()=>!!(window.WEB_VENUES&&WEB_VENUES.dateOn());
 W.filterBy(e=>ALLV||dateOn()||RAGE.has(e.cat)||mineSt(e)==='going'||mineSt(e)==='maybe');
-const offVibe=()=>W.EV.filter(e=>!RAGE.has(e.cat)&&!past(e)&&!hiddenBy(e.id).length&&(W.S.day==='all'||e.date===W.S.day)).length;
+const offVibe=()=>W.EV.filter(e=>!RAGE.has(e.cat)&&!past(e)&&!hiddenBy(e.id).length&&mineSt(e)!=='going'&&mineSt(e)!=='maybe'&&(W.S.day==='all'||e.date===W.S.day)).length;
 function setVibe(all){ALLV=all;ls.set(K.vibe,all?'all':'rage');W.update();if(W.topSheet&&W.topSheet())W.repaintTop()}
 
 /* ---------- not our vibe ---------- */
