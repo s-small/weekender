@@ -1,0 +1,9 @@
+{
+  "name": "weekender-notify",
+  "private": true,
+  "type": "module",
+  "description": "Sends Weekender push notifications. Run by .github/workflows/notify.yml.",
+  "dependencies": {
+    "web-push": "4.0.0"
+  }
+}

@@ -1360,7 +1360,7 @@ h1 em{font:italic 400 1.1em/0 var(--fs);font-stretch:normal;text-transform:none;
 </div>
 <div id="snack" role="status" aria-live="polite"></div>
 <p id="live" class="sr" aria-live="polite"></p>
-<script>window.WEB_CFG={"firebase": {"apiKey": "AIzaSyAFA_-6TvfXNw7KqiIClp19FW6OVXzmoJU", "authDomain": "weekender-kc-ct5rd.firebaseapp.com", "projectId": "weekender-kc-ct5rd", "storageBucket": "weekender-kc-ct5rd.firebasestorage.app", "messagingSenderId": "575146741417", "appId": "1:575146741417:web:1b8c6697d36c08707363b8"}};</script>
+<script>window.WEB_CFG={"firebase": {"apiKey": "AIzaSyAFA_-6TvfXNw7KqiIClp19FW6OVXzmoJU", "authDomain": "weekender-kc-ct5rd.firebaseapp.com", "projectId": "weekender-kc-ct5rd", "storageBucket": "weekender-kc-ct5rd.firebasestorage.app", "messagingSenderId": "575146741417", "appId": "1:575146741417:web:1b8c6697d36c08707363b8"}, "vapid": "BHA3xgdq5U-A6s2aXGvj4tkkSXE80O7nd8CZkF1p0yrMKATV_7ZOi9QZ-e_lHIGUb6Ct6fAHNtgmE-1lj5zoIEI"};</script>
 <script>
 /* Weekender data. Events were checked against public city, venue and ticketing calendars on Dec 11, 2026, then fact-checked against official pages the same day.
    People are SAMPLE friends for the prototype; phone numbers use the fictional 555-01xx range. */
@@ -3455,6 +3455,7 @@ function body(){
  return `<p>Open your crew link on your phone, then add Weekender to your home screen from there.</p>`;
 }
 const sheet=()=>W.openSheet('you:install',()=>({title:'Get the app',body:body()}));
+window.WEB_INSTALL={open:sheet};
 W.youRow({key:'install',label:'Get the app',title:'Get the app',icon:I.down||I.plus,
  sub:()=>standalone()?'You’re using the app':'Add Weekender to your home screen',render:body});
 
@@ -3471,6 +3472,107 @@ async function prompt(){
 W.on('inst-open',()=>{if(DEFER)prompt();else sheet()});
 W.on('inst-go',()=>prompt());
 W.on('inst-hide',()=>{try{localStorage.setItem(HIDE,'1')}catch(e){}W.update();W.snack('Hidden. It’s in You › Get the app anytime.')});
+})();
+
+</script>
+<script>
+/* Weekender web: notifications. Each person opts in per device. The push subscription and their choices live in
+   groups/<g>/pushsubs/<uid>, which only they can read (see firestore.rules). A GitHub job (.github/notify in the site repo)
+   checks every 5 minutes and sends: crew going, chat messages, meet-up spots, and "starts in 1 hour" reminders.
+   GitHub runs it late at busy times, so notifications can take up to about 20 minutes. */
+(()=>{
+'use strict';
+const W=window.W,FS=window.WEB_FS,CFG=window.WEB_CFG||{};
+if(!W||!W.youRow||!FS||!CFG.vapid)return;
+const {I}=W;
+const TYPES=[['going','Crew going','When someone in your crew marks Going'],['msgs','Chat messages','New messages in your chats'],['meet','Meet-up spots','When someone sets where to meet for a plan you’re going to'],['remind','Starts in 1 hour','A heads-up before events you’re going to']];
+const DEF={going:true,msgs:true,meet:true,remind:true};
+const NUDGE='weekender.web.notify.nudge';
+const ua=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),PHONE=IOS||/Android/.test(ua);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const supported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+let DOC=null,SUB=null,BUSY=false,ERR='',TESTED=false,loaded=false;
+const b64=s=>{const r=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function ref(){const r=await FS.ready();return r.root.collection('pushsubs').doc(r.uid)}
+async function load(){
+ try{const d=await (await ref()).get();DOC=d.exists?d.data():null}catch(e){DOC=null}
+ try{if(supported()){const reg=await navigator.serviceWorker.getRegistration();SUB=reg?await reg.pushManager.getSubscription():null}}catch(e){SUB=null}
+ loaded=true;W.update();repaint();
+}
+const repaint=()=>{const t=W.topSheet&&W.topSheet();if(t&&t.key==='you:notify')W.repaintTop()};
+const prefs=()=>({...DEF,...((DOC&&DOC.prefs)||{})});
+const subs=()=>Array.isArray(DOC&&DOC.subs)?DOC.subs:[];
+const isOn=()=>!!SUB&&supported()&&Notification.permission==='granted'&&subs().some(s=>s.endpoint===SUB.endpoint);
+async function save(list,p,extra){
+ const d={subs:list.slice(-5),prefs:p||prefs(),tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||'').slice(0,60),ts:Date.now(),...(DOC&&+DOC.testAt?{testAt:+DOC.testAt}:{}),...(extra||{})};
+ await (await ref()).set(d);DOC=d;
+}
+/* Called straight from the tap: Safari only shows the permission prompt inside a user gesture. */
+function turnOn(){
+ if(BUSY||!supported())return;BUSY=true;ERR='';repaint();
+ Notification.requestPermission().then(async perm=>{
+  if(perm!=='granted'){ERR=perm==='denied'?'':'skip';BUSY=false;repaint();W.update();return}
+  const reg=await navigator.serviceWorker.ready;
+  let s=await reg.pushManager.getSubscription();
+  if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(CFG.vapid)});
+  SUB=s;const j=s.toJSON();
+  const mine={endpoint:j.endpoint,keys:{p256dh:j.keys.p256dh,auth:j.keys.auth},ua:IOS?'ios':/Android/.test(ua)?'android':'other',ts:Date.now()};
+  await save(subs().filter(x=>x.endpoint!==j.endpoint).concat([mine]));
+  BUSY=false;repaint();W.update();W.snack('Notifications are on');
+ }).catch(e=>{console.warn('[push] on',e&&e.name);ERR='fail';BUSY=false;repaint()});
+}
+async function turnOff(){
+ if(BUSY)return;BUSY=true;repaint();
+ try{const ep=SUB&&SUB.endpoint;if(SUB){try{await SUB.unsubscribe()}catch(e){}SUB=null}
+  await save(subs().filter(x=>x.endpoint!==ep));W.snack('Notifications are off on this device')}
+ catch(e){W.snack('Couldn’t save. Check your connection and try again.')}
+ BUSY=false;repaint();W.update();
+}
+async function setPref(k){const p=prefs();p[k]=!p[k];try{await save(subs(),p)}catch(e){W.snack('Couldn’t save. Try again.')}repaint()}
+/* Shows one right away from this device, and asks the job to send a real one on its next run. */
+async function test(){
+ if(BUSY)return;BUSY=true;repaint();
+ try{const reg=await navigator.serviceWorker.ready;
+  await reg.showNotification('This is a Weekender notification',{body:'A test from the job is on its way too. It can take up to 20 minutes.',icon:'icon-192.png',badge:'badge-96.png',tag:'local-test'});
+  await save(subs(),prefs(),{testAt:Date.now()});TESTED=true}
+ catch(e){W.snack('Couldn’t send a test. Try again.')}
+ BUSY=false;repaint();
+}
+
+function body(){
+ if(!supported()){
+  if(IOS&&!standalone())return `<p>On iPhone, notifications work once Weekender is on your home screen. Add it, open it from there, then turn them on here.</p><button class="btn pri full" data-a="nt-install" data-k="nt-install">${I.down||''}Add it to your home screen</button>`;
+  return `<p>This browser can’t show notifications. Open your crew link in Chrome or Safari on your phone.</p>`;
+ }
+ if(Notification.permission==='denied')return `<p>Notifications are blocked for Weekender on this ${PHONE?'phone':'device'}.</p><p class="meta">${IOS?'Open Settings, then Notifications, then Weekender, and turn on Allow Notifications.':'Open your browser’s site settings for this page and allow notifications.'} Then come back here.</p>`;
+ if(!loaded)return '<p class="meta">Loading…</p>';
+ const on=isOn(),p=prefs();
+ return `<div class="ntl"><div class="swrow"><label for="nt-main"><b>Notifications on this ${PHONE?'phone':'device'}</b><span class="meta">${on?'On':'Off'}</span></label><button id="nt-main" class="sw" role="switch" aria-checked="${on}" data-a="nt-main" data-k="nt-main"${BUSY?' disabled':''}></button></div>
+ ${on?TYPES.map(([k,l,d])=>`<div class="swrow"><label for="nt-${k}"><b>${l}</b><span class="meta">${d}</span></label><button id="nt-${k}" class="sw" role="switch" aria-checked="${!!p[k]}" data-a="nt-type" data-v="${k}" data-k="nt-${k}"></button></div>`).join(''):''}</div>
+ ${ERR==='fail'?'<p class="err" role="alert">Couldn’t turn on notifications. Try again.</p>':''}
+ ${ERR==='skip'?'<p class="meta" role="status">Notifications stay off. Turn them on here anytime.</p>':''}
+ ${on?`<button class="btn sec full" data-a="nt-test" data-k="nt-test"${BUSY?' disabled':''}>Send a test</button>${TESTED?'<p class="meta" role="status">Sent one from this device. The job’s test should arrive within 20 minutes.</p>':''}`:''}
+ <p class="fine">Notifications can take up to 20 minutes to arrive. Chat previews can show on your lock screen.</p>`;
+}
+W.youRow({key:'notify',label:'Notifications',title:'Notifications',icon:I.clock||I.chat,
+ sub:()=>!supported()?(IOS&&!standalone()?'Add to home screen first':'Not available here'):isOn()?'On':'Off',render:body});
+const css=document.createElement('style');css.textContent='.ntl{display:grid;gap:8px}';document.head.append(css);
+
+/* After installing, one card on Discover to turn them on. */
+W.hook('discoverSections',()=>{
+ if(!loaded||!standalone()||!supported()||isOn()||Notification.permission!=='default')return '';
+ try{if(localStorage.getItem(NUDGE)==='1')return ''}catch(e){}
+ return `<div class="inst"><span class="inst-ic" aria-hidden="true">W</span><div class="inst-t"><b>Turn on notifications</b><span class="meta">Know when your crew makes plans</span></div><button class="btn pri sm" data-a="nt-nudge" data-k="nt-nudge">Turn on</button><button class="icon-btn ghost" data-a="nt-nohide" data-k="nt-nohide" aria-label="Hide Turn on notifications">${I.close}</button></div>`;
+});
+W.on('nt-main',()=>{if(isOn())turnOff();else turnOn()});
+W.on('nt-nudge',()=>turnOn());
+W.on('nt-nohide',()=>{try{localStorage.setItem(NUDGE,'1')}catch(e){}W.update();W.snack('Hidden. It’s in You › Notifications anytime.')});
+W.on('nt-type',el=>setPref(el.dataset.v));
+W.on('nt-test',()=>test());
+/* Signing out stops this device getting the old account's notifications. */
+const out=FS.signOut;FS.signOut=async()=>{try{if(isOn()){const ep=SUB.endpoint;try{await SUB.unsubscribe()}catch(e){}await save(subs().filter(x=>x.endpoint!==ep))}}catch(e){}return out.call(FS)};
+W.on('nt-install',()=>{W.closeTop();window.WEB_INSTALL&&window.WEB_INSTALL.open()});
+load();
 })();
 
 </script>

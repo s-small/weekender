@@ -1,0 +1,54 @@
+# Sends Weekender push notifications. GitHub runs it about every 5 minutes, later at busy times.
+# Signs in to Google with GitHub's own short-lived identity token: no stored key. Only this repo's main branch is trusted.
+# This repo is public, so these logs are public. The job prints counts only. See .github/notify/send.mjs.
+name: notify
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: notify
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/notify
+            events.json
+          sparse-checkout-cone-mode: false
+
+      - name: Install
+        working-directory: .github/notify
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Check the logic
+        working-directory: .github/notify
+        run: node test.mjs
+
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/575146741417/locations/global/workloadIdentityPools/github/providers/weekender-repo
+          service_account: weekender-notify@weekender-kc-ct5rd.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 600s
+          create_credentials_file: false
+
+      - name: Send
+        working-directory: .github/notify
+        env:
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+        run: node send.mjs
